@@ -614,7 +614,8 @@ const ARTICLE_EXAMPLES: Record<string, string[]> = {
   'keep-dating-fun-when-you-want-something-serious': ['I am enjoying getting to know you. Want to try that market you mentioned this weekend?', 'I am looking for something meaningful, but I also want dating to feel easy and fun. How are you feeling about the pace?', 'I have had a good time with you. Want to make a simple plan for next week?'],
   'how-to-build-trust-in-a-new-relationship': ['I am enjoying getting to know you, and I like letting trust grow through consistency rather than rushing it.', 'I like talking with you. What helps you feel comfortable and cared for when you are getting to know someone?', 'I am enjoying this pace, and I would like to keep building it with clear plans and honest communication.'],
   'how-to-handle-jealousy-in-a-new-relationship': ['I noticed I felt insecure when that happened, and I want to ask about it instead of making assumptions. Can we talk?', 'I trust you, and I would like us to be clear about what respectful boundaries look like for both of us.', 'I am feeling activated, so I am going to take a little time and come back to this conversation when I can be fair and specific.'],
-  'why-you-feel-awkward-in-groups': ['I am thinking about that. What made you ask?', 'That happened to me last week too. The surprising part was...', 'That came out strangely. I mean that I was surprised, not criticising you.']
+  'why-you-feel-awkward-in-groups': ['I am thinking about that. What made you ask?', 'That happened to me last week too. The surprising part was...', 'That came out strangely. I mean that I was surprised, not criticising you.'],
+  'how-to-be-interesting-without-trying-too-hard': ['I keep making playlists for imaginary road trips. What is something you have become weirdly particular about?', 'I tried to cook for six people, forgot the main ingredient, and discovered that everyone is loyal to takeaway. What is your most confident kitchen mistake?', 'That sounds unexpectedly wholesome. What happened next?']
 };
 
 const ARTICLE_DO_DONT: Record<string, { do: string; doNot: string }> = {
@@ -663,7 +664,8 @@ const ARTICLE_DO_DONT: Record<string, { do: string; doNot: string }> = {
   'how-to-build-trust-in-a-new-relationship': { do: 'Build consistency, communicate honestly, respect boundaries, and let repeated actions create confidence.', doNot: 'Rush vulnerability, use surveillance as reassurance, or ignore a pattern that makes you feel unsafe.' },
   'how-to-handle-jealousy-in-a-new-relationship': { do: 'Separate facts from fear, ask for clarity, and make requests that leave both people their freedom.', doNot: 'Check phones, set loyalty tests, or call control proof of love.' },
   'why-socializing-leaves-you-drained': { do: 'Treat your energy as information, choose a sustainable format, and communicate limits before resentment takes over.', doNot: 'Label yourself antisocial, force a yes to avoid disappointing people, or disappear without explaining a change in plans.' },
-  'why-you-feel-awkward-in-groups': { do: 'Return your attention to the room, make one relevant contribution, and review the interaction using facts instead of a harsh verdict.', doNot: 'Wait for perfect confidence, explain every pause, or treat one awkward moment as proof that you do not belong.' }
+  'why-you-feel-awkward-in-groups': { do: 'Return your attention to the room, make one relevant contribution, and review the interaction using facts instead of a harsh verdict.', doNot: 'Wait for perfect confidence, explain every pause, or treat one awkward moment as proof that you do not belong.' },
+  'how-to-be-interesting-without-trying-too-hard': { do: 'Share specific details, show a point of view, respond to what the other person actually says, and leave room for mutual curiosity.', doNot: 'Brag, overshare, stack questions like an interview, or keep performing after the other person stops participating.' }
 };
 
 const ArticleQuickAnswer: React.FC<{ post: BlogPost }> = ({ post }) => (
@@ -718,6 +720,12 @@ const RelatedPosts: React.FC<{ post: BlogPost; navigate: (path: string) => void 
 };
 
 const ARTICLE_INTERNAL_LINKS: Record<string, Array<{ slug: string; label: string }>> = {
+  'how-to-be-interesting-without-trying-too-hard': [
+    { slug: 'how-to-make-small-talk-when-you-have-nothing-in-common', label: 'Make small talk feel more natural' },
+    { slug: 'why-group-conversations-feel-invisible', label: 'Find your place in group conversations' },
+    { slug: 'how-to-answer-what-do-you-do-for-fun', label: 'Answer everyday questions with detail' },
+    { slug: 'why-you-feel-awkward-in-groups', label: 'Feel less awkward in groups' }
+  ],
   'why-you-feel-awkward-in-groups': [
     { slug: 'why-group-conversations-feel-invisible', label: 'Find your place in a group conversation' },
     { slug: 'why-socializing-leaves-you-drained', label: 'Understand social exhaustion' },
@@ -1272,3 +1280,4 @@ const MarketingSite: React.FC = () => {
 };
 
 export default MarketingSite;
+
