@@ -10229,18 +10229,20 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     slug: 'why-socializing-leaves-you-drained',
-    title: 'Why Socializing Leaves You Drained—and How to Build More Recharging Relationships',
-    seoTitle: 'Why Socializing Leaves You Drained and How to Feel More Recharged',
-    description: 'Find out why socialising can leave you exhausted, how to separate overload from anxiety or resentment, and how to build friendships that give you room to feel connected without performing.',
-    excerpt: 'Feeling tired after seeing people does not automatically mean you are antisocial. Look at the setting, the expectations, and the quality of the connection before blaming your personality.',
-    date: '2026-11-04',
-    updatedAt: '2026-11-04',
-    readingTime: '11 min read',
+    title: 'Why You Feel Tired After Socializing, Even When You Like People',
+    seoTitle: 'Why You Feel Tired After Socializing Even When You Like People',
+    description: 'Learn why socializing can leave you exhausted even when you enjoyed the company, how to separate overstimulation from anxiety or resentment, and how to build more restorative connection.',
+    excerpt: 'Feeling tired after seeing people does not automatically mean you dislike them or prefer isolation. Look at the setting, the expectations, and the quality of the connection before blaming your personality.',
+    date: '2026-11-30',
+    updatedAt: '2026-11-30',
+    readingTime: '12 min read',
     category: 'Friendship & wellbeing',
     author: 'amelia',
     keywords: [
       'why does socializing make me tired',
       'why do I feel drained after socializing',
+      'why am I tired after socializing even when I like people',
+      'why do I feel exhausted after having fun with friends',
       'how to recover from social exhaustion',
       'how to build recharging friendships',
       'social battery meaning',
@@ -10257,7 +10259,7 @@ export const BLOG_POSTS: BlogPost[] = [
       { label: 'American Psychological Association: The importance of social connection', url: 'https://www.apa.org/monitor/2023/06/cover-story-why-social-connection' }
     ],
     faqs: [
-      { question: 'Why do I feel drained after socializing even when I had fun?', answer: 'Enjoyment and energy are not opposites. A good conversation can still require attention, emotional effort, travel, noise tolerance, and recovery afterward. Look at the total load of the event rather than using tiredness as proof that you chose the wrong people.' },
+      { question: 'Why do I feel tired after socializing even when I like the people?', answer: 'Enjoyment and energy are not opposites. A good conversation can still require attention, emotional effort, travel, noise tolerance, and recovery afterward. Look at the total load of the event rather than using tiredness as proof that you chose the wrong people.' },
       { question: 'Does feeling exhausted after socializing mean I am an introvert?', answer: 'Not necessarily. Personality can influence how much solitude helps, but social exhaustion can also come from overstimulation, anxiety, people-pleasing, poor boundaries, conflict, sleep loss, or a schedule with no recovery space. The pattern matters more than the label.' },
       { question: 'How can I say no to plans without hurting my friends?', answer: 'Be clear early, keep the reason honest but brief, and suggest another option only when you genuinely want one. For example: “I am too depleted for a big night tonight, but I would like a quiet coffee next week.” A respectful no protects the friendship better than a resentful yes followed by a cancellation.' },
       { question: 'What if every social interaction leaves me anxious or exhausted?', answer: 'Notice whether the pattern is tied to certain settings, people, thoughts, or physical symptoms. If anxiety, low mood, isolation, sleep problems, or exhaustion is persistent or interfering with daily life, consider speaking with a qualified mental-health or medical professional. This article is not a diagnosis.' }
