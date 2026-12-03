@@ -309,7 +309,8 @@ function appFlow({ guest = false, pending = false, earns = true, simple = true, 
   const state = { shows: 0, saves: 0, submits: 0, legacy: 0, status: 'idle', credited: 0, loading: false, toasts: [], closes: 0 };
   const context = {
     usesSimpleAds: () => simple, handleWatchLegacyRewardedAd: async () => { state.legacy++; },
-    profileRef: { current: user }, rewardedAdInProgressRef: { current: false }, rewardedAdIdentityVersionRef: { current: 1 },
+    profileRef: { current: user }, interstitialRef: { current: null },
+    rewardedAdInProgressRef: { current: false }, rewardedAdIdentityVersionRef: { current: 1 },
     rewardedAdRequiredCredits: 1, showPremiumModal: false, handleBackNavigation() {},
     readEarnedClaims: () => pending ? [{ claimId: 'saved', requiredCredits: 1 }] : [],
     saveEarnedClaim: account => { state.saves++; assert.equal(account, 'account-a'); },
@@ -372,11 +373,14 @@ test('actual App Back handler leaves SDK-owned fullscreen sessions alone', async
     ts.forEachChild(node, visit);
   };
   visit(ast); assert.ok(callback);
-  const state = { closes: 0, showing: true };
+  const state = { closes: 0, showing: true, interstitial: false };
   const context = { AdMobService: { get isRewardVideoShowing() { return state.showing; } },
+    interstitialRef: { current: { isPresenting: () => state.interstitial } },
     document: { querySelector: () => null }, stateRef: { current: { currentView: 'HOME', showCreditsExhaustedModal: true } },
     setShowCreditsExhaustedModal: () => { state.closes++; } };
   const run = vm.runInNewContext(ts.transpileModule(`exports.run = ${callback}`, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText + '\nexports.run;', { exports: {}, ...context });
   run({ canGoBack: true }); assert.equal(state.closes, 0);
-  state.showing = false; run({ canGoBack: true }); assert.equal(state.closes, 1);
+  state.showing = false; state.interstitial = true;
+  run({ canGoBack: true }); assert.equal(state.closes, 0);
+  state.interstitial = false; run({ canGoBack: true }); assert.equal(state.closes, 1);
 });

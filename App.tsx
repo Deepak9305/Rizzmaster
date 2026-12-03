@@ -27,7 +27,8 @@ import IAPService from './services/iapService';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { observeNativeNetwork } from './services/networkLifecycle';
 import { getApiUrl, runtimeConfig } from './services/runtimeConfig';
-import { recordAndroidSuccessfulGeneration } from './services/androidPremiumPrompt';
+import { startAndroidInterstitial } from './services/androidInterstitial';
+import { readAndroidInterstitialState, recordAndroidInterstitialShown, recordAndroidSuccessfulGeneration, type AndroidInterstitialState } from './services/androidInterstitialSchedule';
 import {
   canUseNativeAdMob,
   canUseNativeAppEvents,
@@ -117,6 +118,10 @@ const AD_IDS = {
   },
   REWARD: {
     ANDROID: 'ca-app-pub-7381421031784616/6580197977',
+    IOS: '',
+  },
+  INTERSTITIAL: {
+    ANDROID: 'ca-app-pub-7381421031784616/5183026259',
     IOS: '',
   },
 };
@@ -487,7 +492,8 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const loadingRef = useRef(false);
   const savedItemsRef = useRef<SavedItem[]>([]);
   const webGenerationCountRef = useRef(IS_WEB_PLATFORM ? readEbookGenerationCount() : 0);
-  const androidPremiumPromptSequenceRef = useRef(0);
+  const interstitialRef = useRef<ReturnType<typeof startAndroidInterstitial> | null>(null);
+  const interstitialPreloadIdentity = useRef<string | null>(null);
 
   // Splash State
   const [showSplash, setShowSplash] = useState(true);
@@ -510,7 +516,11 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
 
   // Modals & Flags
   const [showPremiumModal, setShowPremiumModal] = useState(false);
-  const [pendingAndroidPremiumPrompt, setPendingAndroidPremiumPrompt] = useState<{ identity: string; sequence: number } | null>(null);
+  const [completedAndroidGeneration, setCompletedAndroidGeneration] = useState<{
+    identity: string;
+    view: 'HOME' | 'COACH';
+    opportunity: AndroidInterstitialState;
+  } | null>(null);
   const [showCreditsExhaustedModal, setShowCreditsExhaustedModal] = useState(false);
   const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(false);
   const [isPrivacyFormOpen, setIsPrivacyFormOpen] = useState(false);
@@ -555,19 +565,17 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const [personaName, setPersonaName] = useState('');
   const [personaInstruction, setPersonaInstruction] = useState('');
 
-  const recordAndroidGeneration = useCallback((identity: string) => {
-    if (!IS_ANDROID_PLATFORM) return;
+  const recordAndroidGeneration = useCallback((identity: string, view: 'HOME' | 'COACH' = 'HOME') => {
+    if (!IS_ANDROID_PLATFORM || stateRef.current.currentView !== view) return;
     const currentProfile = profileRef.current;
     if (!currentProfile || currentProfile.id !== identity || currentProfile.is_premium) return;
 
-    const record = recordAndroidSuccessfulGeneration(identity);
-    if (!record.shouldPrompt) return;
-
-    setPendingAndroidPremiumPrompt({
-      identity,
-      sequence: ++androidPremiumPromptSequenceRef.current,
-    });
+    setCompletedAndroidGeneration({ identity, view, opportunity: recordAndroidSuccessfulGeneration(identity) });
   }, []);
+
+  const recordAndroidCoachGeneration = useCallback((identity: string) => {
+    recordAndroidGeneration(identity, 'COACH');
+  }, [recordAndroidGeneration]);
 
   // Guest Mode State
   const [isGuest, setIsGuest] = useState(false);
@@ -674,7 +682,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     setPersonaName('');
     setPersonaInstruction('');
     setShowPremiumModal(false);
-    setPendingAndroidPremiumPrompt(null);
+    setCompletedAndroidGeneration(null);
     setShowCreditsExhaustedModal(false);
     setShowSavedModal(false);
     setShowPersonaModal(false);
@@ -711,67 +719,46 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     setIsRewardedAdLoading(false);
   }, [profile?.id, isGuest]);
 
+  const interstitialIdentity = IS_ANDROID_PLATFORM && profile && !profile.is_premium &&
+    (currentView === 'HOME' || currentView === 'COACH') && !showSplash && !showOnboarding &&
+    !isSessionBlocked && !isOffline && !updateGateConfig?.blocked ? profile.id : null;
+  const interstitialUiBusy = isPrivacyFormOpen || isRewardedAdLoading || showPremiumModal ||
+    showCreditsExhaustedModal || showSavedModal || showRizzShareCard || showPersonaModal;
+
   useEffect(() => {
-    if (!IS_ANDROID_PLATFORM || !pendingAndroidPremiumPrompt) return;
+    if (!IS_ANDROID_PLATFORM || !canUseNativeAdMob()) return;
+    const controller = startAndroidInterstitial(getAdId('INTERSTITIAL'), () => {
+      const identity = interstitialPreloadIdentity.current;
+      if (!identity) return false;
+      const { count, nextAdAt } = readAndroidInterstitialState(identity);
+      return count >= nextAdAt - 2;
+    });
+    interstitialRef.current = controller;
+    return () => {
+      interstitialRef.current = null;
+      controller.stop();
+    };
+  }, []);
 
-    const currentProfile = profile;
-    if (!currentProfile || currentProfile.id !== pendingAndroidPremiumPrompt.identity || currentProfile.is_premium) {
-      setPendingAndroidPremiumPrompt(null);
-      return;
-    }
+  useEffect(() => {
+    interstitialPreloadIdentity.current = interstitialUiBusy ? null : interstitialIdentity;
+    interstitialRef.current?.refresh();
+  }, [interstitialIdentity, interstitialUiBusy, completedAndroidGeneration]);
 
-    // Wait until the successful response has rendered and any blocking UI has settled.
-    if (
-      loading ||
-      showSplash ||
-      showOnboarding ||
-      isSessionBlocked ||
-      isOffline ||
-      isPrivacyFormOpen ||
-      showPremiumModal ||
-      showCreditsExhaustedModal ||
-      showSavedModal ||
-      showRizzShareCard ||
-      showPersonaModal
-    ) return;
+  useEffect(() => {
+    if (!completedAndroidGeneration || loading) return;
+    const { identity, view, opportunity } = completedAndroidGeneration;
+    setCompletedAndroidGeneration(null);
 
-    const sequence = pendingAndroidPremiumPrompt.sequence;
-    const timer = window.setTimeout(() => {
-      const activeProfile = profileRef.current;
-      if (
-        sequence !== androidPremiumPromptSequenceRef.current ||
-        !activeProfile ||
-        activeProfile.id !== pendingAndroidPremiumPrompt.identity ||
-        activeProfile.is_premium ||
-        showPremiumModal ||
-        loading
-      ) return;
-
-      setPendingAndroidPremiumPrompt(null);
-      window.history.pushState({ view: stateRef.current.currentView, premium: true, scheduledPremium: true }, '');
-      setRewardedAdStatus('idle');
-      setIsRewardedAdLoading(false);
-      rewardedAdAttemptRef.current = null;
-      setShowPremiumModal(true);
-    }, 0);
-
-    return () => window.clearTimeout(timer);
-  }, [
-    loading,
-    showSplash,
-    showOnboarding,
-    isSessionBlocked,
-    isOffline,
-    isPrivacyFormOpen,
-    showPremiumModal,
-    showCreditsExhaustedModal,
-    showSavedModal,
-    showRizzShareCard,
-    showPersonaModal,
-    pendingAndroidPremiumPrompt,
-    profile?.id,
-    profile?.is_premium,
-  ]);
+    // Each completed response offers one moment to show an already loaded ad.
+    // Load, foreground, or modal changes never show an ad on their own.
+    if (view !== currentView || identity !== interstitialIdentity || profileRef.current?.id !== identity ||
+        profileRef.current.is_premium || interstitialUiBusy || rewardedAdInProgressRef.current ||
+        document.activeElement?.matches('textarea, input, [contenteditable="true"]')) return;
+    const current = readAndroidInterstitialState(identity);
+    if (current.utcDay !== opportunity.utcDay || current.count < current.nextAdAt) return;
+    interstitialRef.current?.tryShow(() => recordAndroidInterstitialShown(identity, current));
+  }, [completedAndroidGeneration, currentView, interstitialIdentity, interstitialUiBusy, loading]);
 
   useEffect(() => {
     if (profile?.id) {
@@ -1295,7 +1282,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       backButtonListener = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
         // Ad controls and pod transitions belong to the SDK. A queued app Back
         // event must not close a modal, navigate history, or exit under the ad.
-        if (AdMobService.isRewardVideoShowing) return;
+        if (AdMobService.isRewardVideoShowing || interstitialRef.current?.isPresenting()) return;
         if (document.querySelector('.rm-share-dialog[open]')) {
           window.dispatchEvent(new Event('rizzmaster:close-share-card'));
           return;
@@ -1350,7 +1337,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       // Fallback: directly set the view in case history is missing
       setCurrentView('HOME');
       setShowPremiumModal(false);
-      setPendingAndroidPremiumPrompt(null);
+      setCompletedAndroidGeneration(null);
       setShowSavedModal(false);
       setRewardedAdStatus('idle');
       setIsRewardedAdLoading(false);
@@ -1498,6 +1485,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, []);
 
   const handleOpenPrivacyOptions = useCallback(async () => {
+    if (interstitialRef.current?.isPresenting()) return;
     setIsPrivacyFormOpen(true);
     try {
       const canRequestAds = await AdMobService.showPrivacyOptionsForm();
@@ -1798,7 +1786,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       setSession(null);
       setProfile(null);
       setSavedItems([]);
-      setPendingAndroidPremiumPrompt(null);
+      setCompletedAndroidGeneration(null);
       setIsSessionBlocked(false);
       setIsProfileLoadingHung(false);
       setProfileLoadError(null);
@@ -2025,6 +2013,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, [profile?.id, isOffline, showToast]);
 
   const handleWatchRewardedAd = useCallback(async (requiredCreditsOverride?: 1 | 2) => {
+    if (interstitialRef.current?.isPresenting()) return;
     if (!usesSimpleAds()) { await handleWatchLegacyRewardedAd(requiredCreditsOverride); return; }
     const user = profileRef.current;
     if (!user || user.is_premium || rewardedAdInProgressRef.current) return;
@@ -2858,7 +2847,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
                 isPremium={profile?.is_premium || false}
                 onGoPremium={handleCoachGoPremium}
                 onCreditsExhausted={handleCreditsExhausted}
-                onGenerationCompleted={recordAndroidGeneration}
+                onGenerationCompleted={recordAndroidCoachGeneration}
                 onOpenWebMenu={IS_WEB_PLATFORM && onNavigateToPath ? handleCoachOpenWebMenu : undefined}
                 onLoginRequired={handleCoachLoginRequired}
                 shadowNotes={profile?.shadow_notes || ''}
