@@ -1,6 +1,7 @@
 const STORAGE_PREFIX = 'rizz_android_interstitial_v1';
 const FIRST_GENERATION = 3;
 const GENERATIONS_BETWEEN_ADS = 5;
+const PRELOAD_GENERATIONS = 2;
 
 export interface AndroidInterstitialState {
   utcDay: string;
@@ -59,6 +60,9 @@ export const readAndroidInterstitialState = (
   identity: string,
   now: number = Date.now(),
 ): AndroidInterstitialState => parseState(readStoredValue(getStorageKey(identity)), getUtcDay(now));
+
+export const shouldPreloadAndroidInterstitial = ({ count, nextAdAt }: AndroidInterstitialState): boolean =>
+  nextAdAt === FIRST_GENERATION || count >= nextAdAt - PRELOAD_GENERATIONS;
 
 export const recordAndroidSuccessfulGeneration = (
   identity: string,

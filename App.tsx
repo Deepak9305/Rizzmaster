@@ -28,7 +28,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { observeNativeNetwork } from './services/networkLifecycle';
 import { getApiUrl, runtimeConfig } from './services/runtimeConfig';
 import { startAndroidInterstitial } from './services/androidInterstitial';
-import { readAndroidInterstitialState, recordAndroidInterstitialShown, recordAndroidSuccessfulGeneration, type AndroidInterstitialState } from './services/androidInterstitialSchedule';
+import { readAndroidInterstitialState, recordAndroidInterstitialShown, recordAndroidSuccessfulGeneration, shouldPreloadAndroidInterstitial, type AndroidInterstitialState } from './services/androidInterstitialSchedule';
 import {
   canUseNativeAdMob,
   canUseNativeAppEvents,
@@ -720,18 +720,16 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, [profile?.id, isGuest]);
 
   const interstitialIdentity = IS_ANDROID_PLATFORM && profile && !profile.is_premium &&
-    (currentView === 'HOME' || currentView === 'COACH') && !showSplash && !showOnboarding &&
+    (currentView === 'HOME' || currentView === 'COACH') && !showOnboarding &&
     !isSessionBlocked && !isOffline && !updateGateConfig?.blocked ? profile.id : null;
-  const interstitialUiBusy = isPrivacyFormOpen || isRewardedAdLoading || showPremiumModal ||
+  const interstitialUiBusy = showSplash || isPrivacyFormOpen || isRewardedAdLoading || showPremiumModal ||
     showCreditsExhaustedModal || showSavedModal || showRizzShareCard || showPersonaModal;
 
   useEffect(() => {
     if (!IS_ANDROID_PLATFORM || !canUseNativeAdMob()) return;
     const controller = startAndroidInterstitial(getAdId('INTERSTITIAL'), () => {
       const identity = interstitialPreloadIdentity.current;
-      if (!identity) return false;
-      const { count, nextAdAt } = readAndroidInterstitialState(identity);
-      return count >= nextAdAt - 2;
+      return identity !== null && shouldPreloadAndroidInterstitial(readAndroidInterstitialState(identity));
     });
     interstitialRef.current = controller;
     return () => {
@@ -741,7 +739,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, []);
 
   useEffect(() => {
-    interstitialPreloadIdentity.current = interstitialUiBusy ? null : interstitialIdentity;
+    interstitialPreloadIdentity.current = interstitialIdentity;
     interstitialRef.current?.refresh();
   }, [interstitialIdentity, interstitialUiBusy, completedAndroidGeneration]);
 
@@ -753,11 +751,12 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     // Each completed response offers one moment to show an already loaded ad.
     // Load, foreground, or modal changes never show an ad on their own.
     if (view !== currentView || identity !== interstitialIdentity || profileRef.current?.id !== identity ||
-        profileRef.current.is_premium || interstitialUiBusy || rewardedAdInProgressRef.current ||
-        document.activeElement?.matches('textarea, input, [contenteditable="true"]')) return;
+        profileRef.current.is_premium) return;
     const current = readAndroidInterstitialState(identity);
-    if (current.utcDay !== opportunity.utcDay || current.count < current.nextAdAt) return;
-    interstitialRef.current?.tryShow(() => recordAndroidInterstitialShown(identity, current));
+    if (current.utcDay !== opportunity.utcDay) return;
+    const canShow = current.count >= current.nextAdAt && !interstitialUiBusy && !rewardedAdInProgressRef.current &&
+      !document.activeElement?.matches('textarea, input, [contenteditable="true"]');
+    interstitialRef.current?.onGenerationCompleted(canShow ? () => recordAndroidInterstitialShown(identity, current) : undefined);
   }, [completedAndroidGeneration, currentView, interstitialIdentity, interstitialUiBusy, loading]);
 
   useEffect(() => {

@@ -55,6 +55,9 @@ export const SimpleAds = {
     get rewardVideoPreparing() { return this.loadTask !== null; },
     get rewardVideoReady() { return this.hasFreshRewardVideo(); },
     withNativeTimeout: bounded,
+    async isAdHostInteractive() {
+        return (await bounded('Ad presentation state', Startup.getPresentationState(), 2500)).hostInteractive === true;
+    },
     isPrivacyOptionsRequired() { return this.state.privacyOptionsRequired; },
     subscribeReadiness(callback: () => void) { this.listeners.add(callback); return () => { this.listeners.delete(callback); }; },
     notify() { for (const callback of this.listeners) { try { callback(); } catch (e) { console.warn('[Ads] Observer failed', e); } } },
@@ -245,9 +248,9 @@ export const SimpleAds = {
             if (ended || !issued || !this.active || checkingReturn || !canCheckReturn) return;
             checkingReturn = true;
             try {
-                const state = await bounded('Ad presentation state', Startup.getPresentationState(), 2500);
+                const hostInteractive = await this.isAdHostInteractive();
                 if (ended) return;
-                if (state.hostInteractive === true && this.rewardVideoDisplayStarted) {
+                if (hostInteractive && this.rewardVideoDisplayStarted) {
                     if (returnedAt === null) { returnedAt = Date.now(); onChecking?.(); }
                     if (Date.now() - returnedAt >= 5000) {
                         recordAdEvent(dismissed ? 'reward.returned' : 'reward.recovered-missing-dismissal');
