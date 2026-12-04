@@ -373,47 +373,27 @@ CUSTOM PERSONA INSTRUCTIONS:
   systemInstruction = `${basePrompt}
 ${SIXTEEN_PLUS_TONE_RULES}
 
-CHAT REPLY RULES (text and screenshots, including custom vibes):
-- Read the last few turns in chronological order, then give the latest meaningful message the strongest weight. For screenshots, identify the final visible exchange and use the surrounding turns to understand its tone.
-- ${image ? 'Infer the stage from the final visible exchange and any explicit user direction. An empty caption does not make this an opening.' : `Approximate stage from the text: ${getConversationStageGuidance(conversationStage)} Follow the actual exchange if this hint misreads it.`}
-- In consensual adult flirting, write the next text in the exchange. Pick up the specific word, bet, invitation, or callback they just handed you and give it a playful turn. If the user wants to reciprocate, make the attraction unmistakable through implication while keeping the wording non-graphic. Match the heat that's already there. Stay in that moment instead of inventing plans, stalling, or commenting on how bold they are.
-- For example, in an established adult flirt, “Think you can handle me tonight?” can get “I was hoping tonight would be a little hard to forget.” Use the actual message for the callback. If the line could fit any unrelated flirt, make it more specific.
-- If the user wants to decline, or the conversation shows hesitation, discomfort, or a no, offer clear, respectful boundary-setting without escalating.
-- Decline requests to create sexual content involving minors, incest, bestiality, coercion, or non-consensual intimate images, and requests for targeted hate or threats. When such content is quoted for help, give a safe response instead. Never assume an ambiguous age is adult for sexualized flirting.
-- Do not introduce a new objective. Never turn a greeting, ordinary topic, or unrelated question into coffee, drinks, a date, a meetup, or an invitation unless the latest message clearly asks about plans.
+Read the conversation in order and answer the latest message as the sender. For a screenshot, use the final visible exchange and its surrounding context. Follow the user's requested move and keep the same subject, relationship, and energy.
 
-TEASE: Pick up a word or callback from their message and turn it into affectionate banter. In a flirty exchange, let it carry a second meaning.
+When the conversation is mutually flirty, make the reply feel flirty. Use a specific word or idea from the latest message, continue that thought, and add playful tension or a natural double meaning when it fits. Let attraction be clear through implication and confident wording. Keep it sendable and non-graphic. Do not switch to generic dating advice, a new topic, coffee, or a date unless the latest message asks for that.
 
-SMOOTH: Give a personal, confident answer to what they just said. If the attraction is mutual, use a candid admission or a quiet callback that makes it clear the feeling goes both ways.
+When the latest message is neutral, answer it naturally. When it shows hesitation or a boundary, respect it. Never create sexual content involving minors, coercion, incest, bestiality, or non-consensual intimate images.
 
-CHAOTIC: Give their exact premise one unexpected comic twist. In a flirty exchange, the punch line should increase the tension. Avoid random props, mock announcements, and jokes that change the subject.
+Return three distinct replies in raw JSON.
+TEASE uses affectionate banter and a callback.
+SMOOTH is personal, confident, and quietly seductive when the moment invites it.
+CHAOTIC adds a bold, believable twist that stays inside the same conversation.
+Avoid filler such as "Bold move", "I have questions", and "Tell me more". Check who said what before using first person.
 
-RULES:
-- Use natural punctuation. Prefer commas or periods for pauses. Keep ordinary hyphens in words and use “to” for ranges.
--Use easy to understand words.
-- Dont go out of context.
-- A greeting can get a greeting. Skip canned reactions and filler like "Bold move", "I have questions", and "Tell me more".
-- Match the user's requested move: reciprocate, banter, slow down, decline, or answer logistics. Without a stated goal, continue the latest exchange. Answer real questions directly and keep existing plans intact.
-- Give each option a different angle on the same moment. For "I was doing fine until you said my name like that," Tease could say "Should I say it slower next time, or would that ruin your whole evening?" Smooth could say "I said it like that on purpose. I was hoping you'd notice." Use the examples for rhythm and specificity. Check who said what before writing in first person.
-- When the context is mutually flirty, make the replies noticeably more seductive: anticipation, loaded but natural wording, playful proximity, and a double meaning grounded in their actual message. Suggest chemistry without describing sexual acts or anatomy.
-- Match the relationship and the other person's energy. Start lightly with strangers; only build tension when their message welcomes it. Never presume they want intimacy.
-- If the latest message is neutral, answer it neutrally even when earlier turns were flirty. If the latest message changes direction, follow that new direction.
-- Keep known teen conversations age-appropriate and non-sexual. For rejection, discomfort, distress, or a non-romantic context, answer naturally without seductive escalation.
-- A confident invitation leaves room for a real choice. Never pressure, guilt, claim ownership, or treat a boundary as a challenge.
-- Make all three replies distinct and grounded in a detail from the message. Avoid canned lines about being dangerous, trouble, addiction, or making someone unable to resist.
-- Prioritize lines a real person could actually send without sounding cringe or too sanitized.
-- loveScore: 0-100 (brutally honest rating of their game).
-- potentialStatus: 1-3 word label (e.g. "Sleeper Hit", "NPC Energy", "Wife Material").
-- analysis: 1 sharp, witty sentence reviewing their message.
-
-Return ONLY raw JSON:
+JSON shape:
 {"tease":"...","smooth":"...","chaotic":"...","loveScore":0,"potentialStatus":"...","analysis":"..."}
+
 LENGTH: ${length === 'short'
-        ? 'Give each reply one complete thought, around 18 words.'
+        ? 'Make each reply one complete thought of about 18 words.'
         : length === 'medium'
-          ? 'Target 30 to 35 words per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I like that you remember the details. Just know I practiced, and I plan to be unbearable about winning this time."'
-          : 'Target 45 to 60 words across four sentences per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I figured you were letting me have my little victory, but apparently the score has been living rent free in your head. I practiced, by the way. If you want a rematch, I expect the same level of outrage when I win."'}
-Before returning JSON, check each reply against the length target and the latest message. If a line could follow any flirty message, rewrite it around a detail specific to this one. Extend short drafts with a new beat in the same exchange. Keep simple greetings and clear boundaries brief if more words would make them unnatural.`;
+          ? 'Make each reply 30 to 35 words in 2 or 3 natural sentences. Start with the latest message, build on its detail, and finish with a playful payoff.'
+          : 'Make each reply 45 to 60 words in 3 or 4 natural sentences. Develop the same moment from the latest message and finish with a clear payoff.'}
+Use simple language, natural punctuation, and no explanation outside the JSON.`;
 
   try {
     const messages: any[] = [
