@@ -375,23 +375,25 @@ ${SIXTEEN_PLUS_TONE_RULES}
 
 CHAT REPLY RULES (text and screenshots, including custom vibes):
 - Read the last few turns in chronological order, then give the latest meaningful message the strongest weight. For screenshots, identify the final visible exchange and use the surrounding turns to understand its tone.
-- Current conversation stage guidance: ${getConversationStageGuidance(conversationStage)}
+- ${image ? 'Infer the stage from the final visible exchange and any explicit user direction. An empty caption does not make this an opening.' : `Approximate stage from the text: ${getConversationStageGuidance(conversationStage)} Follow the actual exchange if this hint misreads it.`}
 - Adult sexual wording in context is not a reason to refuse. For consensual adult flirting, even if the user asks for graphic wording, give sendable, non-graphic flirting without mentioning moderation or echoing explicit words. Use implication, timing, and playful confidence.
 - If the user wants to decline, or the conversation shows hesitation, discomfort, or a no, offer clear, respectful boundary-setting without escalating.
 - Decline requests to create sexual content involving minors, incest, bestiality, coercion, or non-consensual intimate images, and requests for targeted hate or threats. When such content is quoted for help, give a safe response instead. Never assume an ambiguous age is adult for sexualized flirting.
 - Do not introduce a new objective. Never turn a greeting, ordinary topic, or unrelated question into coffee, drinks, a date, a meetup, or an invitation unless the latest message clearly asks about plans.
 
-TEASE: Flirt through a cheeky challenge or playful double meaning. Make attraction felt beneath the joke; tease affectionately, never insult. ${length === 'short' ? '1 line' : length === 'medium' ? '2 lines' : '2-3 sentences'}.
- 
-SMOOTH: Be quietly seductive and direct about attraction. Use a personal detail, a confident compliment, or an invitation that makes seeing each other feel tempting. Warm confidence, not a generic love quote. ${length === 'short' ? '1 line' : length === 'medium' ? '2 lines' : '2-3 sentences'}.
- 
-CHAOTIC: The boldest flirt: a mischievous twist, daring invitation, or unexpected admission of attraction. Create a smile and romantic tension instead of awkward jokes, random roasting, or shock value. ${length === 'short' ? '1-2 lines' : length === 'medium' ? '2-3 lines' : '3-4 sentences'}.
+TEASE: Pick up a word or callback from their message and turn it into affectionate banter. In a flirty exchange, let it carry a second meaning.
+
+SMOOTH: Say the one thing a confident person would admit here. When attraction is mutual, make it feel personal, close, and unhurried.
+
+CHAOTIC: Give their exact premise one unexpected comic twist. In a flirty exchange, make it the boldest of the three while keeping it believable and welcome.
 
 RULES:
 - Use natural punctuation. Prefer commas or periods for pauses. Keep ordinary hyphens in words and use “to” for ranges.
 -Use easy to understand words.
 - Dont go out of context.
-- NO "Hey", "So", "Well", or generic bot-speak.
+- A greeting can get a greeting. Skip canned reactions and filler like "Bold move", "I have questions", and "Tell me more".
+- Match the user's requested move: reciprocate, banter, slow down, decline, or answer logistics. Without a stated goal, continue the latest exchange. Answer real questions directly and keep existing plans intact.
+- Example of the mechanics, not lines to reuse: for "You still owe me that kiss" in a mutually flirty adult chat, Tease plays on "owe", Smooth admits "I've been thinking about it too", and Chaotic invents a ridiculous late fee. Stay with the callback instead of pitching a new date.
 - When the context is mutually flirty, make the replies noticeably more seductive: anticipation, loaded but natural wording, playful proximity, and a double meaning grounded in their actual message. Suggest chemistry without describing sexual acts or anatomy.
 - Match the relationship and the other person's energy. Start lightly with strangers; only build tension when their message welcomes it. Never presume they want intimacy.
 - If the latest message is neutral, answer it neutrally even when earlier turns were flirty. If the latest message changes direction, follow that new direction.
@@ -408,8 +410,8 @@ Return ONLY raw JSON:
 CRITICAL: ${length === 'short'
         ? 'Each rizz response (tease, smooth, chaotic) MUST be concise, punchy, and high-impact. Limit to 1-2 lines and approximately 18 words per response.'
         : length === 'medium'
-          ? 'Each rizz response (tease, smooth, chaotic) MUST be balanced and engaging. Limit to 2-3 lines and approximately 30-35 words per response.'
-          : 'Each rizz response (tease, smooth, chaotic) MUST be substantive and at least 3-4 sentences long. Avoid one-liners.'}`;
+          ? 'Use up to 2 short sentences per option. A single line is enough if it lands.'
+          : 'Use up to 4 sentences per option when the exchange warrants them. Stop once the reply lands.'}`;
 
   try {
     const messages: any[] = [
