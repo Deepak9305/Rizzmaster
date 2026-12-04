@@ -265,7 +265,7 @@ const getConversationStageGuidance = (stage: ConversationStage): string => {
 };
 
 const isStageResetReply = (value: string, stage: ConversationStage): boolean => (
-  stage !== 'planned' && /\b(?:coffee|drinks?|grab a drink|start with a proper date|first date|let(?:'|’)?s flirt|see where the chemistry leads|meet up)\b/i.test(value)
+  stage !== 'planned' && /\b(?:start (?:with|over with) (?:coffee|drinks?|a (?:proper |first )?date)|(?:grab|get) (?:some )?(?:coffee|a drink|drinks?) (?:first|instead)|let(?:'|’)?s (?:flirt|meet up) first|see where the chemistry leads)\b/i.test(value)
 );
 
 const safeChatReply = (value: unknown, fallback: string, stage: ConversationStage): string =>
@@ -368,7 +368,7 @@ export const generateRizz = async (
       ? `User will provide you messages someone send to them you will give replies as the user so he can copy them and send to target. Vibe: Custom.
 CUSTOM PERSONA INSTRUCTIONS:
 "${customInstruction}"`
-      : `User will provide you messages someone send to them you will give replies as the user so he can copy them and send to target. Vibe: ${vibe || "Playful"}.`;
+      : `Write three copy-ready texts in the sender's voice. Match the energy of the latest message. When mature flirting is already mutual, carry it forward with playful double meaning. Use ${vibe || "the tone of the conversation"} as a style cue.`;
 
   systemInstruction = `${basePrompt}
 ${SIXTEEN_PLUS_TONE_RULES}
@@ -394,7 +394,7 @@ RULES:
 - Dont go out of context.
 - A greeting can get a greeting. Skip canned reactions and filler like "Bold move", "I have questions", and "Tell me more".
 - Match the user's requested move: reciprocate, banter, slow down, decline, or answer logistics. Without a stated goal, continue the latest exchange. Answer real questions directly and keep existing plans intact.
-- Example of the mechanics, not lines to reuse: for "You still owe me that kiss" in a mutually flirty adult chat, Tease plays on "owe", Smooth admits "I've been thinking about it too", and Chaotic invents a ridiculous late fee. Stay with the callback instead of pitching a new date.
+- Give each option a different angle on the same moment. For "I was doing fine until you said my name like that," a Tease might offer to say their name slower, a Smooth might admit it was on purpose, and a Chaotic might give that one syllable credit for doing all the work. Keep the joke inside the exchange. Check who said what before writing in first person.
 - When the context is mutually flirty, make the replies noticeably more seductive: anticipation, loaded but natural wording, playful proximity, and a double meaning grounded in their actual message. Suggest chemistry without describing sexual acts or anatomy.
 - Match the relationship and the other person's energy. Start lightly with strangers; only build tension when their message welcomes it. Never presume they want intimacy.
 - If the latest message is neutral, answer it neutrally even when earlier turns were flirty. If the latest message changes direction, follow that new direction.
@@ -408,11 +408,12 @@ RULES:
 
 Return ONLY raw JSON:
 {"tease":"...","smooth":"...","chaotic":"...","loveScore":0,"potentialStatus":"...","analysis":"..."}
-CRITICAL: ${length === 'short'
-        ? 'Each rizz response (tease, smooth, chaotic) MUST be concise, punchy, and high-impact. Limit to 1-2 lines and approximately 18 words per response.'
+LENGTH: ${length === 'short'
+        ? 'Give each reply one complete thought, around 18 words.'
         : length === 'medium'
-          ? 'Each rizz response (tease, smooth, chaotic) MUST be balanced and engaging. Limit to 2-3 lines and approximately 30-35 words per response.'
-          : 'Each rizz response (tease, smooth, chaotic) MUST be substantive and at least 3-4 sentences long. Avoid one-liners.'}`;
+          ? 'Target 30 to 35 words per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I like that you remember the details. Just know I practiced, and I plan to be unbearable about winning this time."'
+          : 'Target 45 to 60 words across four sentences per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I figured you were letting me have my little victory, but apparently the score has been living rent free in your head. I practiced, by the way. If you want a rematch, I expect the same level of outrage when I win."'}
+Before returning JSON, check Tease, Smooth, and Chaotic separately against the target. Count only the words within each reply. If one is too short, extend its existing idea with a reaction, callback, or payoff. Keep simple greetings and clear boundaries brief if more words would make them unnatural.`;
 
   try {
     const messages: any[] = [
