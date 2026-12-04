@@ -19,7 +19,7 @@ export function getWebGuest(req, res, canCreate) {
   return guest;
 }
 
-export function webCredits(account, guest, day, delta) {
+export async function webCredits(account, guest, day, delta) {
   return supabaseAdmin.rpc('web_daily_credits', {
     p_account: account, p_guest: guest, p_day: day, p_delta: delta,
   });

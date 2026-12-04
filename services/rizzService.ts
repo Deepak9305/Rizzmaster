@@ -419,8 +419,7 @@ CRITICAL: ${length === 'short'
     const finalInput = inputText || "Generate rizz.";
 
     if (image) {
-      // Strip formatting characters and newlines that Capacitor might embed,
-      // which cause the Groq parser to fail with "unsupported protocol".
+      // Strip whitespace that Capacitor may insert into image data URLs.
       const rawOptimized = await resizeImage(image);
       const cleanOptimized = rawOptimized.replace(/[\r\n\s]+/g, '');
 

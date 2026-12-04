@@ -301,6 +301,7 @@ const withProviderTimeout = async (promise, timeoutMs) => {
 
 const GEMINI_VISION_MODEL = "gemini-2.5-flash-lite";
 const TEXT_MIN_TOKENS = 120;
+const TEXT_DEFAULT_TOKENS = 400;
 
 const getMimeTypeFromDataUrl = (value) => {
   if (typeof value !== "string") return null;
@@ -446,9 +447,9 @@ const generateWithOpenRouter = async ({ messages, temperature, maxTokens, jsonOu
       chatRequest: {
         model: TEXT_MODEL,
         messages: messages.map(({ role, content }) => ({ role, content: extractTextFromContent(content) })),
-        temperature,
-        maxTokens: Math.max(maxTokens ?? TEXT_MIN_TOKENS, TEXT_MIN_TOKENS),
-        reasoning: { effort: "none" },
+        temperature: Math.min(temperature, 0.9),
+        maxTokens: Math.max(maxTokens ?? TEXT_DEFAULT_TOKENS, TEXT_MIN_TOKENS),
+        reasoning: { effort: "low" },
         provider: { only: [TEXT_PROVIDER], allowFallbacks: false, requireParameters: true },
         ...(jsonOutput ? { responseFormat: { type: "json_object" } } : {}),
         stream: false,

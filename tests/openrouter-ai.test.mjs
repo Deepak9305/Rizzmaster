@@ -44,7 +44,7 @@ async function generate(body) {
   return { status, payload };
 }
 
-test('generation uses the pinned Wafer route with no reasoning or fallback', async () => {
+test('generation uses the pinned Wafer route with low reasoning and no fallback', async () => {
   for (const max_tokens of [400, 600, 650, 900, 1000]) {
     const result = await generate({ messages: [{ role: 'user', content: 'Write a short reply.' }], max_tokens });
     assert.deepEqual(result, { status: 200, payload: { content: 'A useful reply' } });
@@ -54,7 +54,7 @@ test('generation uses the pinned Wafer route with no reasoning or fallback', asy
     assert.equal(upstream.body.model, 'z-ai/glm-5.3-flash');
     assert.equal(upstream.body.max_tokens, max_tokens);
     assert.deepEqual(upstream.body.provider, { only: ['wafer/us'], allow_fallbacks: false, require_parameters: true });
-    assert.deepEqual(upstream.body.reasoning, { effort: 'none' });
+    assert.deepEqual(upstream.body.reasoning, { effort: 'low' });
     assert.equal(upstream.body.stream, false);
     assert.equal(upstream.body.response_format, undefined);
   }
@@ -62,9 +62,11 @@ test('generation uses the pinned Wafer route with no reasoning or fallback', asy
 
 test('legacy Android model IDs still work', async () => {
   for (const model of ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b']) {
-    const result = await generate({ model, messages: [{ role: 'user', content: 'Hello' }] });
+    const result = await generate({ model, temperature: 1.3, messages: [{ role: 'user', content: 'Hello' }] });
     assert.equal(result.status, 200);
     assert.equal(requests.at(-1).body.model, 'z-ai/glm-5.3-flash');
+    assert.equal(requests.at(-1).body.temperature, 0.9);
+    assert.equal(requests.at(-1).body.max_tokens, 400);
   }
 });
 
@@ -86,7 +88,7 @@ test('Gemini reads screenshots and only the extracted text is passed to GLM', as
     assert.equal(analysisCalls, 1);
     const upstream = requests.at(-1).body;
     assert.equal(upstream.model, 'z-ai/glm-5.3-flash');
-    assert.deepEqual(upstream.reasoning, { effort: 'none' });
+    assert.deepEqual(upstream.reasoning, { effort: 'low' });
     assert.match(upstream.messages[0].content, /conversation about coffee/);
     assert.doesNotMatch(JSON.stringify(upstream), /data:image/);
   } finally { analysis.mock.restore(); }
