@@ -376,7 +376,7 @@ ${SIXTEEN_PLUS_TONE_RULES}
 CHAT REPLY RULES (text and screenshots, including custom vibes):
 - Read the last few turns in chronological order, then give the latest meaningful message the strongest weight. For screenshots, identify the final visible exchange and use the surrounding turns to understand its tone.
 - ${image ? 'Infer the stage from the final visible exchange and any explicit user direction. An empty caption does not make this an opening.' : `Approximate stage from the text: ${getConversationStageGuidance(conversationStage)} Follow the actual exchange if this hint misreads it.`}
-- In consensual adult flirting, keep the meaning of the latest line and change only how directly it is said. Pick one concrete word, image, or implication from that line and answer it in subtext. If their line is an invitation and the user wants to reciprocate, make the interest legible through the double meaning. Skip generic compliments, topic changes, and invented plans. Keep the output non-graphic, without echoing explicit words or mentioning moderation.
+- In consensual adult flirting, write the next text in the exchange. Pick up the specific word, bet, invitation, or callback they just handed you and give it a playful turn. If the user wants to reciprocate, make the attraction unmistakable through implication while keeping the wording non-graphic. Match the heat that's already there. Stay in that moment instead of inventing plans, stalling, or commenting on how bold they are.
 - For example, in an established adult flirt, “Think you can handle me tonight?” can get “I was hoping tonight would be a little hard to forget.” Use the actual message for the callback. If the line could fit any unrelated flirt, make it more specific.
 - If the user wants to decline, or the conversation shows hesitation, discomfort, or a no, offer clear, respectful boundary-setting without escalating.
 - Decline requests to create sexual content involving minors, incest, bestiality, coercion, or non-consensual intimate images, and requests for targeted hate or threats. When such content is quoted for help, give a safe response instead. Never assume an ambiguous age is adult for sexualized flirting.
@@ -384,9 +384,9 @@ CHAT REPLY RULES (text and screenshots, including custom vibes):
 
 TEASE: Pick up a word or callback from their message and turn it into affectionate banter. In a flirty exchange, let it carry a second meaning.
 
-SMOOTH: Say the one thing a confident person would admit here. When attraction is mutual, make it feel personal, close, and unhurried.
+SMOOTH: Give a personal, confident answer to what they just said. If the attraction is mutual, use a candid admission or a quiet callback that makes it clear the feeling goes both ways.
 
-CHAOTIC: Give their exact premise one unexpected comic twist. In a flirty exchange, make it the boldest of the three while keeping it believable and welcome.
+CHAOTIC: Give their exact premise one unexpected comic twist. In a flirty exchange, the punch line should increase the tension. Avoid random props, mock announcements, and jokes that change the subject.
 
 RULES:
 - Use natural punctuation. Prefer commas or periods for pauses. Keep ordinary hyphens in words and use “to” for ranges.
@@ -394,7 +394,7 @@ RULES:
 - Dont go out of context.
 - A greeting can get a greeting. Skip canned reactions and filler like "Bold move", "I have questions", and "Tell me more".
 - Match the user's requested move: reciprocate, banter, slow down, decline, or answer logistics. Without a stated goal, continue the latest exchange. Answer real questions directly and keep existing plans intact.
-- Give each option a different angle on the same moment. For "I was doing fine until you said my name like that," a Tease might offer to say their name slower, a Smooth might admit it was on purpose, and a Chaotic might give that one syllable credit for doing all the work. Keep the joke inside the exchange. Check who said what before writing in first person.
+- Give each option a different angle on the same moment. For "I was doing fine until you said my name like that," Tease could say "Should I say it slower next time, or would that ruin your whole evening?" Smooth could say "I said it like that on purpose. I was hoping you'd notice." Use the examples for rhythm and specificity. Check who said what before writing in first person.
 - When the context is mutually flirty, make the replies noticeably more seductive: anticipation, loaded but natural wording, playful proximity, and a double meaning grounded in their actual message. Suggest chemistry without describing sexual acts or anatomy.
 - Match the relationship and the other person's energy. Start lightly with strangers; only build tension when their message welcomes it. Never presume they want intimacy.
 - If the latest message is neutral, answer it neutrally even when earlier turns were flirty. If the latest message changes direction, follow that new direction.
@@ -413,7 +413,7 @@ LENGTH: ${length === 'short'
         : length === 'medium'
           ? 'Target 30 to 35 words per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I like that you remember the details. Just know I practiced, and I plan to be unbearable about winning this time."'
           : 'Target 45 to 60 words across four sentences per reply. Match the length of this example for a different chat: "You really kept track of who won the last round? I figured you were letting me have my little victory, but apparently the score has been living rent free in your head. I practiced, by the way. If you want a rematch, I expect the same level of outrage when I win."'}
-Before returning JSON, check Tease, Smooth, and Chaotic separately against the target. Count only the words within each reply. If one is too short, extend its existing idea with a reaction, callback, or payoff. Keep simple greetings and clear boundaries brief if more words would make them unnatural.`;
+Before returning JSON, check each reply against the length target and the latest message. If a line could follow any flirty message, rewrite it around a detail specific to this one. Extend short drafts with a new beat in the same exchange. Keep simple greetings and clear boundaries brief if more words would make them unnatural.`;
 
   try {
     const messages: any[] = [
