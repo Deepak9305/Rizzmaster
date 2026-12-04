@@ -11,11 +11,12 @@ import { ensureUserProfile } from './_profiles.js';
 import { applyCors } from './_cors.js';
 import { getWebGuest, webCredits } from './_web-credits.js';
 
-const TEXT_MODEL = "z-ai/glm-5.3-flash";
-const TEXT_PROVIDER = "wafer/us";
+const TEXT_MODEL = "deepseek/deepseek-v4-flash-0731";
+const TEXT_PROVIDER = "cohere/fp8";
 const ALLOWED_MODELS = new Set([
   TEXT_MODEL,
   // Existing Android clients may still send these model IDs.
+  "z-ai/glm-5.3-flash",
   "openai/gpt-oss-120b",
   "gemini-2.5-flash-lite",
   // Allow older clients during staged rollout; backend remaps them below.
@@ -449,7 +450,7 @@ const generateWithOpenRouter = async ({ messages, temperature, maxTokens, jsonOu
         messages: messages.map(({ role, content }) => ({ role, content: extractTextFromContent(content) })),
         temperature: Math.min(temperature, 0.9),
         maxTokens: Math.max(maxTokens ?? TEXT_DEFAULT_TOKENS, TEXT_MIN_TOKENS),
-        reasoning: { effort: "low" },
+        reasoning: { effort: "none" },
         provider: { only: [TEXT_PROVIDER], allowFallbacks: false, requireParameters: true },
         ...(jsonOutput ? { responseFormat: { type: "json_object" } } : {}),
         stream: false,

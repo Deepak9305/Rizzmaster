@@ -14,7 +14,7 @@ before(() => {
     requests.push({ url: req.url, authorization: req.headers.get('authorization'), body: await req.json() });
     if (failProvider) return Response.json({ error: { code: 429, message: 'Rate limited' } }, { status: 429 });
     return Response.json({
-      id: 'test-id', created: 1, model: 'z-ai/glm-5.3-flash',
+      id: 'test-id', created: 1, model: 'deepseek/deepseek-v4-flash-0731',
       object: 'chat.completion', system_fingerprint: null,
       choices: [{ index: 0, message: { role: 'assistant', content: nextReply }, finish_reason: 'stop' }],
     });
@@ -35,7 +35,7 @@ async function generate(body) {
   await handler({
     method: 'POST',
     headers: { authorization: 'Bearer unauthenticated', 'x-forwarded-for': `openrouter-test-${++requestId}` },
-    body: { model: 'z-ai/glm-5.3-flash', temperature: 0.9, ...body },
+    body: { model: 'deepseek/deepseek-v4-flash-0731', temperature: 0.9, ...body },
   }, {
     status(value) { status = value; return this; },
     setHeader() {},
@@ -44,33 +44,33 @@ async function generate(body) {
   return { status, payload };
 }
 
-test('generation uses the pinned Wafer route with low reasoning and no fallback', async () => {
+test('generation uses the pinned Cohere route with reasoning disabled and no fallback', async () => {
   for (const max_tokens of [400, 600, 650, 900, 1000]) {
     const result = await generate({ messages: [{ role: 'user', content: 'Write a short reply.' }], max_tokens });
     assert.deepEqual(result, { status: 200, payload: { content: 'A useful reply' } });
     const upstream = requests.at(-1);
     assert.equal(upstream.url, 'https://openrouter.ai/api/v1/chat/completions');
     assert.equal(upstream.authorization, 'Bearer test-openrouter-key');
-    assert.equal(upstream.body.model, 'z-ai/glm-5.3-flash');
+    assert.equal(upstream.body.model, 'deepseek/deepseek-v4-flash-0731');
     assert.equal(upstream.body.max_tokens, max_tokens);
-    assert.deepEqual(upstream.body.provider, { only: ['wafer/us'], allow_fallbacks: false, require_parameters: true });
-    assert.deepEqual(upstream.body.reasoning, { effort: 'low' });
+    assert.deepEqual(upstream.body.provider, { only: ['cohere/fp8'], allow_fallbacks: false, require_parameters: true });
+    assert.deepEqual(upstream.body.reasoning, { effort: 'none' });
     assert.equal(upstream.body.stream, false);
     assert.equal(upstream.body.response_format, undefined);
   }
 });
 
 test('legacy Android model IDs still work', async () => {
-  for (const model of ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b']) {
+  for (const model of ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'z-ai/glm-5.3-flash']) {
     const result = await generate({ model, temperature: 1.3, messages: [{ role: 'user', content: 'Hello' }] });
     assert.equal(result.status, 200);
-    assert.equal(requests.at(-1).body.model, 'z-ai/glm-5.3-flash');
+    assert.equal(requests.at(-1).body.model, 'deepseek/deepseek-v4-flash-0731');
     assert.equal(requests.at(-1).body.temperature, 0.9);
     assert.equal(requests.at(-1).body.max_tokens, 400);
   }
 });
 
-test('Gemini reads screenshots and only the extracted text is passed to GLM', async () => {
+test('Gemini reads screenshots and only the extracted text is passed to DeepSeek', async () => {
   const originalFetch = globalThis.fetch;
   let analysisCalls = 0;
   const analysis = mock.method(globalThis, 'fetch', async (url, options) => {
@@ -87,8 +87,8 @@ test('Gemini reads screenshots and only the extracted text is passed to GLM', as
     assert.equal(result.status, 200);
     assert.equal(analysisCalls, 1);
     const upstream = requests.at(-1).body;
-    assert.equal(upstream.model, 'z-ai/glm-5.3-flash');
-    assert.deepEqual(upstream.reasoning, { effort: 'low' });
+    assert.equal(upstream.model, 'deepseek/deepseek-v4-flash-0731');
+    assert.deepEqual(upstream.reasoning, { effort: 'none' });
     assert.match(upstream.messages[0].content, /conversation about coffee/);
     assert.doesNotMatch(JSON.stringify(upstream), /data:image/);
   } finally { analysis.mock.restore(); }

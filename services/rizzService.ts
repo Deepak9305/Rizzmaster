@@ -15,7 +15,7 @@ const PROFILE_BOOTSTRAP_FAILED_ERROR = 'PROFILE_BOOTSTRAP_FAILED';
 const CREDIT_DEDUCTION_FAILED_ERROR = 'CREDIT_DEDUCTION_FAILED';
 
 // Model Configuration
-const TEXT_MODEL = 'z-ai/glm-5.3-flash';
+const TEXT_MODEL = 'deepseek/deepseek-v4-flash-0731';
 
 type AiMessageContent =
   | string
