@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { OpenRouter } from "@openrouter/sdk";
 import {
   GoogleGenAI,
   createModelContent,
@@ -11,8 +11,11 @@ import { ensureUserProfile } from './_profiles.js';
 import { applyCors } from './_cors.js';
 import { getWebGuest, webCredits } from './_web-credits.js';
 
-const DEFAULT_BASE_URL = "https://api.groq.com/openai/v1";
+const TEXT_MODEL = "z-ai/glm-5.3-flash";
+const TEXT_PROVIDER = "wafer/us";
 const ALLOWED_MODELS = new Set([
+  TEXT_MODEL,
+  // Existing Android clients may still send these model IDs.
   "openai/gpt-oss-120b",
   "gemini-2.5-flash-lite",
   // Allow older clients during staged rollout; backend remaps them below.
@@ -20,12 +23,6 @@ const ALLOWED_MODELS = new Set([
   "llama-3.3-70b-versatile",
   "llama-3.2-90b-vision-preview",
 ]);
-const TEXT_MODEL_FALLBACKS = [
-  "openai/gpt-oss-120b",
-];
-const VISION_MODEL_FALLBACKS = [
-  "gemini-2.5-flash-lite",
-];
 const MAX_MESSAGES = 8;
 const MAX_TEXT_LENGTH = 16000;
 const MAX_IMAGE_URL_LENGTH = 6_000_000;
@@ -124,7 +121,7 @@ const normalizeRequest = (body) => {
     throw new Error("Invalid request body.");
   }
 
-  const { model, messages, temperature, max_tokens: maxTokens } = body;
+  const { model, messages, temperature, max_tokens: maxTokens, response_format: responseFormat } = body;
 
   if (!ALLOWED_MODELS.has(model)) {
     throw new Error("Unsupported model.");
@@ -160,10 +157,10 @@ const normalizeRequest = (body) => {
       : undefined;
 
   return {
-    model,
     messages: normalizedMessages,
     temperature: safeTemperature,
-    max_tokens: safeMaxTokens,
+    maxTokens: safeMaxTokens,
+    jsonOutput: responseFormat === "json_object",
   };
 };
 
@@ -303,28 +300,7 @@ const withProviderTimeout = async (promise, timeoutMs) => {
 };
 
 const GEMINI_VISION_MODEL = "gemini-2.5-flash-lite";
-const GROQ_TEXT_MODEL = "openai/gpt-oss-120b";
-const GROQ_TEXT_MIN_TOKENS = 120;
-
-const getModelFallbackChain = (requestedModel, isImageRequest) => {
-  const canonicalModel = isImageRequest ? GEMINI_VISION_MODEL : GROQ_TEXT_MODEL;
-  const chain = [
-    requestedModel,
-    canonicalModel,
-    ...(isImageRequest ? VISION_MODEL_FALLBACKS : TEXT_MODEL_FALLBACKS),
-  ];
-
-  return chain.filter((model, index) => (
-    typeof model === "string" &&
-    ALLOWED_MODELS.has(model) &&
-    chain.indexOf(model) === index
-  )).map((model) => {
-    if (isImageRequest) {
-      return model === "gemini-2.5-flash-lite" ? model : GEMINI_VISION_MODEL;
-    }
-    return model === "openai/gpt-oss-120b" ? model : GROQ_TEXT_MODEL;
-  }).filter((model, index, array) => array.indexOf(model) === index);
-};
+const TEXT_MIN_TOKENS = 120;
 
 const getMimeTypeFromDataUrl = (value) => {
   if (typeof value !== "string") return null;
@@ -336,28 +312,6 @@ const getBase64PayloadFromDataUrl = (value) => {
   if (typeof value !== "string") return null;
   const match = value.match(/^data:[^;,]+;base64,(.+)$/i);
   return match?.[1] || null;
-};
-
-const extractSystemInstruction = (messages) => {
-  const parts = [];
-  for (const message of messages || []) {
-    if (message?.role !== "system") continue;
-    if (typeof message.content === "string") {
-      parts.push(message.content.trim());
-      continue;
-    }
-    if (Array.isArray(message.content)) {
-      const text = message.content
-        .filter((part) => part?.type === "text" && typeof part.text === "string")
-        .map((part) => part.text.trim())
-        .filter(Boolean)
-        .join("\n");
-      if (text) {
-        parts.push(text);
-      }
-    }
-  }
-  return parts.join("\n\n").trim() || null;
 };
 
 const toGeminiPart = (part) => {
@@ -478,6 +432,53 @@ const buildTextOnlyMessagesFromImageRequest = async (gemini, messages) => {
   }
 
   return transformed;
+};
+
+const generateWithOpenRouter = async ({ messages, temperature, maxTokens, jsonOutput }) => {
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  if (!apiKey) throw new Error("OpenRouter API key is not configured on the server.");
+
+  const client = new OpenRouter({ apiKey, timeoutMs: AI_PROVIDER_TIMEOUT_MS, retryConfig: { strategy: "none" } });
+  const startedAt = Date.now();
+  let completion;
+  try {
+    completion = await client.chat.send({
+      chatRequest: {
+        model: TEXT_MODEL,
+        messages: messages.map(({ role, content }) => ({ role, content: extractTextFromContent(content) })),
+        temperature,
+        maxTokens: Math.max(maxTokens ?? TEXT_MIN_TOKENS, TEXT_MIN_TOKENS),
+        reasoning: { effort: "none" },
+        provider: { only: [TEXT_PROVIDER], allowFallbacks: false, requireParameters: true },
+        ...(jsonOutput ? { responseFormat: { type: "json_object" } } : {}),
+        stream: false,
+      },
+    });
+  } catch (error) {
+    // SDK errors can contain the upstream request and response.
+    console.warn("[AI API] OpenRouter request failed", { status: error?.statusCode, type: error?.name });
+    throw new Error("AI provider is temporarily unavailable.");
+  }
+
+  const choice = completion.choices?.[0];
+  const content = choice?.message?.content?.trim();
+  console.info("[AI API] OpenRouter completion", {
+    durationMs: Date.now() - startedAt,
+    inputTokens: completion.usage?.promptTokens,
+    outputTokens: completion.usage?.completionTokens,
+    reasoningTokens: completion.usage?.completionTokensDetails?.reasoningTokens,
+    finishReason: choice?.finishReason,
+  });
+  if (!content) throw new Error("AI provider returned an empty response.");
+  if (jsonOutput) {
+    try {
+      const parsed = JSON.parse(content);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    } catch {
+      throw new Error("AI provider returned invalid JSON.");
+    }
+  }
+  return content;
 };
 
 export default async function handler(req, res) {
@@ -678,102 +679,15 @@ export default async function handler(req, res) {
       webCreditsRemaining = data;
     }
 
-    const candidateModels = getModelFallbackChain(request.model, isImageRequest);
-    let completion = null;
-    let content = "";
-    let lastProviderError = null;
-    const systemInstruction = extractSystemInstruction(request.messages);
-
+    let messages = request.messages;
     if (isImageRequest) {
-      try {
-        const geminiApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-        if (!geminiApiKey) {
-          throw new Error("Gemini API key is not configured on the server.");
-        }
-
-        const groqApiKey = process.env.GROQ_API_KEY || process.env.LLAMA_API_KEY;
-        if (!groqApiKey) {
-          throw new Error("Groq API key is not configured on the server.");
-        }
-
-        const gemini = new GoogleGenAI({ apiKey: geminiApiKey });
-        const textOnlyMessages = await buildTextOnlyMessagesFromImageRequest(gemini, request.messages);
-        const hybridRequest = {
-          ...request,
-          model: GROQ_TEXT_MODEL,
-          messages: textOnlyMessages,
-        };
-
-        const client = new OpenAI({
-          apiKey: groqApiKey,
-          baseURL: process.env.LLAMA_BASE_URL || DEFAULT_BASE_URL,
-        });
-
-        completion = await withProviderTimeout(
-          client.chat.completions.create({
-            ...hybridRequest,
-            model: GROQ_TEXT_MODEL,
-            max_tokens: Math.max(hybridRequest.max_tokens || GROQ_TEXT_MIN_TOKENS, GROQ_TEXT_MIN_TOKENS),
-            reasoning_effort: "low",
-          }),
-          AI_PROVIDER_TIMEOUT_MS
-        );
-        content = completion.choices?.[0]?.message?.content?.trim() || "";
-
-        if (!content) {
-          throw new Error(`AI provider returned an empty response for model ${GROQ_TEXT_MODEL}.`);
-        }
-      } catch (providerError) {
-        lastProviderError = providerError;
-        console.warn(`[AI API] Hybrid image pipeline failed:`, providerError?.message || providerError);
-      }
-    } else {
-      for (const candidateModel of candidateModels) {
-        try {
-          const groqApiKey = process.env.GROQ_API_KEY || process.env.LLAMA_API_KEY;
-          if (!groqApiKey) {
-            throw new Error("Groq API key is not configured on the server.");
-          }
-
-          const client = new OpenAI({
-            apiKey: groqApiKey,
-            baseURL: process.env.LLAMA_BASE_URL || DEFAULT_BASE_URL,
-          });
-
-          completion = await withProviderTimeout(
-            client.chat.completions.create({
-              ...request,
-              model: candidateModel,
-              ...(candidateModel === GROQ_TEXT_MODEL
-                ? {
-                    max_tokens: Math.max(request.max_tokens || GROQ_TEXT_MIN_TOKENS, GROQ_TEXT_MIN_TOKENS),
-                    reasoning_effort: "low",
-                  }
-                : {}),
-            }),
-            AI_PROVIDER_TIMEOUT_MS
-          );
-          content = completion.choices?.[0]?.message?.content?.trim() || "";
-
-          if (content) {
-            if (candidateModel !== request.model) {
-              console.warn(`[AI API] Provider fallback used. Requested ${request.model}, served with ${candidateModel}.`);
-            }
-            break;
-          }
-
-          lastProviderError = new Error(`AI provider returned an empty response for model ${candidateModel}.`);
-        } catch (providerError) {
-          lastProviderError = providerError;
-          console.warn(`[AI API] Model attempt failed for ${candidateModel}:`, providerError?.message || providerError);
-        }
-      }
+      const geminiApiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+      if (!geminiApiKey) throw new Error("Gemini API key is not configured on the server.");
+      const gemini = new GoogleGenAI({ apiKey: geminiApiKey });
+      messages = await buildTextOnlyMessagesFromImageRequest(gemini, messages);
     }
 
-    if (!content) {
-      throw lastProviderError || new Error("AI provider returned an empty response.");
-    }
-
+    const content = await generateWithOpenRouter({ ...request, messages });
     return json(res, 200, { content, webCreditsRemaining });
   } catch (error) {
     if (webDeducted) {
