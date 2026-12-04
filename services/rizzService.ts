@@ -411,8 +411,8 @@ Return ONLY raw JSON:
 CRITICAL: ${length === 'short'
         ? 'Each rizz response (tease, smooth, chaotic) MUST be concise, punchy, and high-impact. Limit to 1-2 lines and approximately 18 words per response.'
         : length === 'medium'
-          ? 'Use up to 2 short sentences per option. A single line is enough if it lands.'
-          : 'Use up to 4 sentences per option when the exchange warrants them. Stop once the reply lands.'}`;
+          ? 'Each rizz response (tease, smooth, chaotic) MUST be balanced and engaging. Limit to 2-3 lines and approximately 30-35 words per response.'
+          : 'Each rizz response (tease, smooth, chaotic) MUST be substantive and at least 3-4 sentences long. Avoid one-liners.'}`;
 
   try {
     const messages: any[] = [
