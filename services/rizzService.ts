@@ -252,7 +252,7 @@ const getConversationStage = (inputText: string): ConversationStage => {
 const getConversationStageGuidance = (stage: ConversationStage): string => {
   switch (stage) {
     case 'direct':
-      return 'The latest message is already direct. Reply to that invitation with confident, non-graphic tension or a clear next step. Do not reset to coffee, drinks, a first date, or “let us flirt”.';
+      return 'The latest message is already direct. If the user wants to flirt back, stay in this exact moment and answer the invitation with non-graphic innuendo. Keep the original timing and premise. Suggest a next step only if asked.';
     case 'planned':
       return 'A plan already exists. Build on the plan and the existing chemistry. Do not suggest starting over with coffee, drinks, or a first date.';
     case 'active':
@@ -376,7 +376,8 @@ ${SIXTEEN_PLUS_TONE_RULES}
 CHAT REPLY RULES (text and screenshots, including custom vibes):
 - Read the last few turns in chronological order, then give the latest meaningful message the strongest weight. For screenshots, identify the final visible exchange and use the surrounding turns to understand its tone.
 - ${image ? 'Infer the stage from the final visible exchange and any explicit user direction. An empty caption does not make this an opening.' : `Approximate stage from the text: ${getConversationStageGuidance(conversationStage)} Follow the actual exchange if this hint misreads it.`}
-- Adult sexual wording in context is not a reason to refuse. For consensual adult flirting, even if the user asks for graphic wording, give sendable, non-graphic flirting without mentioning moderation or echoing explicit words. Use implication, timing, and playful confidence.
+- In consensual adult flirting, keep the meaning of the latest line and change only how directly it is said. Pick one concrete word, image, or implication from that line and answer it in subtext. If their line is an invitation and the user wants to reciprocate, make the interest legible through the double meaning. Skip generic compliments, topic changes, and invented plans. Keep the output non-graphic, without echoing explicit words or mentioning moderation.
+- For example, in an established adult flirt, “Think you can handle me tonight?” can get “I was hoping tonight would be a little hard to forget.” Use the actual message for the callback. If the line could fit any unrelated flirt, make it more specific.
 - If the user wants to decline, or the conversation shows hesitation, discomfort, or a no, offer clear, respectful boundary-setting without escalating.
 - Decline requests to create sexual content involving minors, incest, bestiality, coercion, or non-consensual intimate images, and requests for targeted hate or threats. When such content is quoted for help, give a safe response instead. Never assume an ambiguous age is adult for sexualized flirting.
 - Do not introduce a new objective. Never turn a greeting, ordinary topic, or unrelated question into coffee, drinks, a date, a meetup, or an invitation unless the latest message clearly asks about plans.
