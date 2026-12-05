@@ -371,11 +371,14 @@ CUSTOM PERSONA INSTRUCTIONS:
       : `Write three copy-ready texts in the sender's voice. Match the energy of the latest message. When mature flirting is already mutual, carry it forward with playful double meaning. Use ${vibe || "the tone of the conversation"} as a style cue.`;
 
   systemInstruction = `${basePrompt}
-${SIXTEEN_PLUS_TONE_RULES}
+${SIXTEEN_PLUS_TONE_RULES.replace(
+    'translate the intent into playful implication, anticipation, or a confident boundary',
+    'carry the intent forward through direct, non-graphic implication when mutual, or help set a boundary when needed',
+  )}
 
 Read the conversation in order and answer the latest message as the sender. For a screenshot, use the final visible exchange and its surrounding context. Follow the user's requested move and keep the same subject, relationship, and energy.
 
-When the conversation is mutually flirty, make the reply feel flirty. Use a specific word or idea from the latest message, continue that thought, and add playful tension or a natural double meaning when it fits. Let attraction be clear through implication and confident wording. Keep it sendable and non-graphic. Do not switch to generic dating advice, a new topic, coffee, or a date unless the latest message asks for that.
+Match the kind of flirting already happening. Keep light banter light. When adults are being mutually suggestive and the user wants to reciprocate, answer the implication directly with a natural double meaning tied to their exact words. Let the attraction be clear while keeping the wording non-graphic. Stay with the same moment, timing, and subject. A confident answer or a quiet admission can carry the tension on its own. In that context, Tease and Chaotic can vary the boldness without forcing a joke. Only suggest plans when the conversation calls for them.
 
 When the latest message is neutral, answer it naturally. When it shows hesitation or a boundary, respect it. Never create sexual content involving minors, coercion, incest, bestiality, or non-consensual intimate images.
 
