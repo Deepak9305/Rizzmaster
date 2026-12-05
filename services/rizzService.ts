@@ -224,7 +224,7 @@ const getConversationLines = (inputText: string): string[] => inputText
   .map(line => line.replace(/^(?:user|you|them|her|him|match|other person)\s*:\s*/i, '').trim());
 
 const FLIRT_CUE = /\b(?:kiss|miss you|can['’]t wait|wish you were|want you|chemistry|attracted|tempting|flirt|on my mind|distract(?:ing|ed) me|make me blush|stop making me wait|behave)\b/i;
-const DIRECT_CUE = /\b(?:sex|nudes?|sext(?:ing)?|fuck|horny|come over|come round|sleep with me|hook ?up|right now|in my bed|your place|my place)\b/i;
+const DIRECT_CUE = /\b(?:let['’]s have sex|want to have sex|send (?:me )?nudes|sext(?:ing)?|horny|sleep with me|want to hook ?up)\b/i;
 const PLANNING_CUE = /\b(?:tonight|tomorrow|at \d|where should|when should|on my way|see you|meet|reservation|booked|coffee|drinks?|date)\b/i;
 const NEUTRAL_GREETING = /^(?:hi|hii+|hello|hey|yo|good morning|good afternoon|good evening)[!.?,\s]*$/i;
 
@@ -243,7 +243,7 @@ const getConversationStage = (inputText: string): ConversationStage => {
   if ((PLANNING_CUE.test(latest) || confirmsRecentPlan) && /\b(?:at|book|can|come|date|details|for|go|get|meet|on|plan|see|should|time|where|when|works)\b/i.test(`${latest} ${previous}`)) {
     return 'planned';
   }
-  if (!NEUTRAL_GREETING.test(latest) && (FLIRT_CUE.test(latest) || FLIRT_CUE.test(previous))) {
+  if (!NEUTRAL_GREETING.test(latest) && FLIRT_CUE.test(latest)) {
     return 'active';
   }
   return 'opening';
@@ -381,7 +381,7 @@ Read the conversation in order and answer the latest message as the sender. For 
 Match the kind of flirting in the latest message. Keep light banter light. When the user pastes a suggestive adult exchange without extra directions, default to flirting back through a non-graphic double meaning tied to the last line. Keep the same moment, timing, and subject. Skip invented delays like "let's wait," "maybe later," or "let's take it slow" unless the user asks for that or the exchange shows hesitation. Tease and Chaotic can vary the boldness without forcing a joke. Only suggest plans when the conversation calls for them.
 Teasing can show interest openly. When flirting back, skip chase, reward, and approval games such as "earn it first," "impress me," or "convince me." For example, "You still owe me that kiss" can get "Good memory. I've been thinking about paying that back all day." Follow the wording and intent of the actual message.
 
-When the latest message is neutral, answer it naturally. When it shows hesitation or a boundary, respect it. Never create sexual content involving minors, coercion, incest, bestiality, or non-consensual intimate images.
+Tone rule for all three replies: the latest message sets the ceiling. Greetings, ordinary questions, logistics, and casual banter get ordinary answers even with a Flirty vibe, a custom persona, or earlier flirting. A time or place alone is not innuendo. Make the styles distinct through warmth, wit, or surprise without adding attraction to a neutral message. When the latest message shows hesitation or a boundary, respect it. Never create sexual content involving minors, coercion, incest, bestiality, or non-consensual intimate images.
 
 Return three distinct replies in raw JSON.
 TEASE uses affectionate banter and a callback.
