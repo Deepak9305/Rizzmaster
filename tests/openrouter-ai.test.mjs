@@ -65,7 +65,7 @@ test('legacy Android model IDs still work', async () => {
     const result = await generate({ model, temperature: 1.3, messages: [{ role: 'user', content: 'Hello' }] });
     assert.equal(result.status, 200);
     assert.equal(requests.at(-1).body.model, 'deepseek/deepseek-v4-flash-0731');
-    assert.equal(requests.at(-1).body.temperature, 0.9);
+    assert.equal(requests.at(-1).body.temperature, 1.3);
     assert.equal(requests.at(-1).body.max_tokens, 400);
   }
 });
