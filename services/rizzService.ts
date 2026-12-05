@@ -288,9 +288,9 @@ const getStageAwareReplyFallback = (inputText: string): RizzResponse | null => {
 
   if (stage === 'direct') {
     return {
-      tease: 'That is a very direct invitation. I like the confidence. What did you have in mind? 😉',
-      smooth: 'You have my attention. Tell me when you want to make that happen.',
-      chaotic: 'Straight to the point? Dangerous. Give me one good reason to say yes 😉',
+      tease: 'Funny, I was just wondering which one of us would say it first.',
+      smooth: 'I was thinking the same thing. You just beat me to saying it.',
+      chaotic: 'There goes my plan to pretend you were the only one thinking it.',
       loveScore: 68,
       potentialStatus: 'Strong Intent',
       analysis: 'The interest is clear, so the reply should keep the tension moving forward.',
@@ -331,12 +331,12 @@ const getNonGraphicAdultReplyFallback = (inputText: string): RizzResponse | null
   if (stageFallback) return stageFallback;
 
   return {
-    tease: 'That is a bold invitation. You will have to earn the next step first 😉',
-    smooth: 'You are tempting. Keep that energy going and let the anticipation build.',
-    chaotic: 'Skipping ahead already? I respect the confidence. Keep making your case 😉',
+    tease: 'So that’s where your mind went. Mine took the same shortcut.',
+    smooth: 'I had the same thought. I just hadn’t said it out loud yet.',
+    chaotic: 'I had an innocent reply ready. That lasted about half a second.',
     loveScore: 58,
-    potentialStatus: 'Needs More Spark',
-    analysis: 'The confidence is clear. A little more build-up would make the invitation land better.',
+    potentialStatus: 'Direct Interest',
+    analysis: 'The last line gives you an opening to flirt back.',
   };
 };
 
@@ -386,7 +386,7 @@ Return three distinct replies in raw JSON.
 TEASE uses affectionate banter and a callback.
 SMOOTH is personal, confident, and quietly seductive when the moment invites it.
 CHAOTIC adds a bold, believable twist that stays inside the same conversation.
-Avoid filler such as "Bold move", "I have questions", and "Tell me more". Check who said what before using first person.
+Start inside the exchange. Skip commentary about how bold, confident, or direct they are. Answer what they implied in the first sentence. Check who said what before using first person.
 
 JSON shape:
 {"tease":"...","smooth":"...","chaotic":"...","loveScore":0,"potentialStatus":"...","analysis":"..."}
@@ -394,7 +394,7 @@ JSON shape:
 LENGTH: ${length === 'short'
         ? 'Make each reply one complete thought of about 18 words.'
         : length === 'medium'
-          ? 'Make each reply 30 to 35 words in 2 or 3 natural sentences. Start with the latest message, build on its detail, and finish with a playful payoff.'
+          ? 'Aim for 30 to 35 words per reply. If the moment calls for a quick comeback, use a complete shorter reply. Add only details that build on the same thought.'
           : 'Make each reply 45 to 60 words in 3 or 4 natural sentences. Develop the same moment from the latest message and finish with a clear payoff.'}
 Use simple language, natural punctuation, and no explanation outside the JSON.`;
 
