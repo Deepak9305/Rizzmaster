@@ -448,7 +448,7 @@ const generateWithOpenRouter = async ({ messages, temperature, maxTokens, jsonOu
       chatRequest: {
         model: TEXT_MODEL,
         messages: messages.map(({ role, content }) => ({ role, content: extractTextFromContent(content) })),
-        temperature: Math.min(temperature, 1.3),
+        temperature: Math.min(temperature, 1.0),
         maxTokens: Math.max(maxTokens ?? TEXT_DEFAULT_TOKENS, TEXT_MIN_TOKENS),
         reasoning: { effort: "none" },
         provider: { only: [TEXT_PROVIDER], allowFallbacks: false, requireParameters: true },

@@ -432,7 +432,7 @@ Use simple language, natural punctuation, and no explanation outside the JSON.`;
         const completion = await callAiChatCompletion({
           model: TEXT_MODEL,
           messages: messages,
-          temperature: 1.3,
+          temperature: 1.0,
           response_format: 'json_object',
           max_tokens: 1000
         });
