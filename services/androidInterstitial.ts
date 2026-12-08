@@ -19,7 +19,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   let consentRevision = 0;
   let retryAt = 0;
   let skipGenerationAfterReward = false;
-  let presentation: { onShown: () => void; shown: boolean } | null = null;
+  let presentation: { onShown: () => void; shown: boolean; acknowledged: boolean } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let returnTimer: ReturnType<typeof setTimeout> | undefined;
   let interactiveSince: number | null = null;
@@ -60,32 +60,45 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     recordAdEvent('interstitial.shown');
     presentation.onShown();
   };
-  const finish = (failed: boolean) => {
+  const finish = (failed: boolean, code?: number | string) => {
     if (!presentation) return;
-    if (failed) recordAdEvent('interstitial.show-failed');
+    if (failed) recordAdEvent('interstitial.show-failed', code);
     else confirmShown(); // A dismissal also confirms that the SDK displayed it.
     presentation = null;
     clearTimeout(returnTimer);
+    returnTimer = undefined;
     interactiveSince = null;
     refresh();
   };
-  const checkDismissal = async () => {
+  const scheduleHostCheck = () => {
+    if (returnTimer !== undefined || !SimpleAds.state.presentationRecovery) return;
+    returnTimer = setTimeout(() => {
+      returnTimer = undefined;
+      void checkPresentation();
+    }, 1000);
+  };
+  const checkPresentation = async () => {
     const attempt = presentation;
-    if (stopped || !attempt?.shown) return;
+    if (stopped || !attempt || (!attempt.shown && !attempt.acknowledged)) return;
     const interactive = foreground && !document.hidden &&
       await SimpleAds.isAdHostInteractive().catch(() => false);
     if (stopped || presentation !== attempt) return;
-    if (foreground && interactive) {
+    if (foreground && !document.hidden && interactive) {
       interactiveSince ??= Date.now();
       if (Date.now() - interactiveSince >= HOST_RETURN_GRACE_MS) {
-        recordAdEvent('interstitial.recovered-missing-dismissal');
-        finish(false);
+        if (attempt.shown) {
+          recordAdEvent('interstitial.recovered-missing-dismissal');
+          finish(false);
+        } else {
+          // An accepted bridge call alone does not confirm that an ad was displayed.
+          finish(true, 'no-show-callback');
+        }
         return;
       }
     } else {
       interactiveSince = null;
     }
-    returnTimer = setTimeout(() => { void checkDismissal(); }, 1000);
+    scheduleHostCheck();
   };
   const observe = async (registration: Promise<PluginListenerHandle>) => {
     const handle = await registration;
@@ -96,16 +109,20 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     observe(AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
       if (!presentation || presentation.shown) return;
       confirmShown();
-      if (SimpleAds.state.presentationRecovery) {
-        returnTimer = setTimeout(() => { void checkDismissal(); }, 1000);
-      }
+      interactiveSince = null;
+      scheduleHostCheck();
     })),
     observe(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => finish(false))),
-    observe(AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, () => finish(true))),
+    observe(AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, error => finish(true, error?.code))),
     observe(AdMob.addListener(RewardAdPluginEvents.Dismissed, () => { skipGenerationAfterReward = true; })),
   ]).then(() => { listenersReady = true; refresh(); }).catch(() => {
     recordAdEvent('interstitial.listener-failed');
   });
+  // On Android the stock plugin emits this event from its paid callback.
+  // It is useful for diagnosis, but is not a count of all SDK impressions.
+  void observe(AdMob.addListener(InterstitialAdPluginEvents.AdImpression, () => {
+    if (!stopped) recordAdEvent('interstitial.paid-event');
+  })).catch(() => recordAdEvent('interstitial.paid-listener-failed'));
   const stopForeground = observeBannerForeground(active => {
     foreground = active;
     if (!active) interactiveSince = null;
@@ -125,18 +142,31 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     onGenerationCompleted(onShown?: () => void) {
       if (skipGenerationAfterReward) {
         skipGenerationAfterReward = false;
+        if (onShown) recordAdEvent('interstitial.skipped', 'after-reward');
         return;
       }
+      if (!onShown) return;
       const now = Date.now();
-      if (!onShown || !ready() || presentation || AdMobService.isRewardVideoShowing ||
-          !cached || cached.expiresAt <= now) return;
+      if (!ready() || presentation || AdMobService.isRewardVideoShowing) {
+        recordAdEvent('interstitial.skipped', 'unavailable');
+        return;
+      }
+      if (!cached || cached.expiresAt <= now) {
+        recordAdEvent('interstitial.skipped', 'no-ready-ad');
+        return;
+      }
 
       const { adUnitId } = cached;
       cached = null;
-      const attempt = { onShown, shown: false };
+      const attempt = { onShown, shown: false, acknowledged: false };
       presentation = attempt;
-      void AdMob.showInterstitial({ adId: adUnitId }).catch(() => {
-        if (presentation === attempt && !attempt.shown) finish(true);
+      recordAdEvent('interstitial.show-attempt');
+      void AdMob.showInterstitial({ adId: adUnitId }).then(() => {
+        if (stopped || presentation !== attempt) return;
+        attempt.acknowledged = true;
+        scheduleHostCheck();
+      }).catch(error => {
+        if (!stopped && presentation === attempt && !attempt.shown) finish(true, error?.code);
       });
     },
     stop() {

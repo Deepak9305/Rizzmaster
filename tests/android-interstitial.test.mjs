@@ -19,14 +19,14 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
   let time = 1000, nextTimer = 0, foreground, readiness;
   let hostInteractive = false;
   let resolveLoad, rejectLoad;
-  const timers = new Map(), listeners = new Map(), calls = [];
+  const timers = new Map(), listeners = new Map(), calls = [], events = [];
   const ads = {
     initialized: true, canRequestAds: true, privacyOptionsInProgress: false, isRewardVideoShowing: false,
     subscribeReadiness(fn) { readiness = fn; return () => {}; },
   };
   const imports = {
     '@capacitor-community/admob': {
-      InterstitialAdPluginEvents: { Showed: 'shown', Dismissed: 'dismissed', FailedToShow: 'failed' },
+      InterstitialAdPluginEvents: { Showed: 'shown', Dismissed: 'dismissed', FailedToShow: 'failed', AdImpression: 'paid' },
       RewardAdPluginEvents: { Dismissed: 'rewardDismissed' },
       AdMob: {
         prepareInterstitial({ adId }) {
@@ -43,7 +43,7 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
     './admobService': { AdMobService: ads },
     './simpleAds': { SimpleAds: { state: { presentationRecovery: recovery }, isAdHostInteractive: async () => hostInteractive } },
     './bannerLifecycle': { observeBannerForeground: fn => { foreground = fn; fn(true); return () => {}; } },
-    './adDiagnostics': { recordAdEvent() {} },
+    './adDiagnostics': { recordAdEvent: (name, code) => events.push([name, code]) },
   };
   const context = {
     exports: {}, require: name => imports[name], document: { hidden: false },
@@ -55,7 +55,7 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
   const controller = context.exports.startAndroidInterstitial('production-id', canPreload);
   await flush();
   return {
-    controller, ads, calls, foreground, readiness,
+    controller, ads, calls, events, foreground, readiness,
     setHostInteractive: value => { hostInteractive = value; },
     emit: name => listeners.get(name)?.(),
     load: async () => { resolveLoad({ adUnitId: 'sdk-id' }); await flush(); },
@@ -155,5 +155,31 @@ test('a missed SDK dismissal releases the next preload after stable native host 
   await s.advance(1000);
   assert.equal(s.controller.isPresenting(), false);
   assert.equal(s.calls.filter(([action]) => action === 'load').length, 2);
+  s.controller.stop();
+});
+
+test('an acknowledged show with missing SDK callbacks recovers only when the host has focus again', async () => {
+  const s = await setup({ recovery: true });
+  await s.load();
+  s.controller.onGenerationCompleted(() => assert.fail('No SDK show confirmation'));
+  await flush();
+  await s.advance(20_000);
+  assert.equal(s.controller.isPresenting(), true);
+  s.setHostInteractive(true);
+  await s.advance(1000);
+  await s.advance(5000);
+  assert.equal(s.controller.isPresenting(), false);
+  assert.ok(s.events.some(([name, code]) => name === 'interstitial.show-failed' && code === 'no-show-callback'));
+  assert.deepEqual(s.calls, [['load', 'production-id'], ['show', 'sdk-id'], ['load', 'production-id']]);
+
+  await s.load();
+  let shown = 0;
+  s.controller.onGenerationCompleted(() => shown++);
+  s.emit('paid');
+  assert.equal(shown, 0);
+  assert.ok(s.events.some(([name]) => name === 'interstitial.paid-event'));
+  s.emit('shown');
+  s.emit('dismissed');
+  assert.equal(shown, 1);
   s.controller.stop();
 });
