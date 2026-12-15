@@ -412,6 +412,7 @@ const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits,
 
         const next = [...messages, userMsg];
         setMessages(next);
+        if (Capacitor.getPlatform() === 'android' && !isPremium) textareaRef.current?.blur();
         if (textareaRef.current) textareaRef.current.value = '';
         setHasContent(false);
         setImage(null);

@@ -28,6 +28,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { observeNativeNetwork } from './services/networkLifecycle';
 import { getApiUrl, runtimeConfig } from './services/runtimeConfig';
 import { startAndroidInterstitial } from './services/androidInterstitial';
+import { recordAdEvent } from './services/adDiagnostics';
 import { readAndroidInterstitialState, recordAndroidInterstitialShown, recordAndroidSuccessfulGeneration, shouldPreloadAndroidInterstitial, type AndroidInterstitialState } from './services/androidInterstitialSchedule';
 import {
   canUseNativeAdMob,
@@ -516,11 +517,13 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
 
   // Modals & Flags
   const [showPremiumModal, setShowPremiumModal] = useState(false);
+  const [interstitialPresenting, setInterstitialPresenting] = useState(false);
   const [completedAndroidGeneration, setCompletedAndroidGeneration] = useState<{
     identity: string;
     view: 'HOME' | 'COACH';
     opportunity: AndroidInterstitialState;
   } | null>(null);
+  const deferredInterstitial = useRef<{ opportunity: AndroidInterstitialState; expiresAt: number } | null>(null);
   const [showCreditsExhaustedModal, setShowCreditsExhaustedModal] = useState(false);
   const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(false);
   const [isPrivacyFormOpen, setIsPrivacyFormOpen] = useState(false);
@@ -730,7 +733,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     const controller = startAndroidInterstitial(getAdId('INTERSTITIAL'), () => {
       const identity = interstitialPreloadIdentity.current;
       return identity !== null && shouldPreloadAndroidInterstitial(readAndroidInterstitialState(identity));
-    });
+    }, setInterstitialPresenting);
     interstitialRef.current = controller;
     return () => {
       interstitialRef.current = null;
@@ -744,20 +747,47 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, [interstitialIdentity, interstitialUiBusy, completedAndroidGeneration]);
 
   useEffect(() => {
-    if (!completedAndroidGeneration || loading) return;
+    if (!completedAndroidGeneration) return;
     const { identity, view, opportunity } = completedAndroidGeneration;
-    setCompletedAndroidGeneration(null);
-
-    // Each completed response offers one moment to show an already loaded ad.
-    // Load, foreground, or modal changes never show an ad on their own.
+    const clear = () => setCompletedAndroidGeneration(previous => previous === completedAndroidGeneration ? null : previous);
     if (view !== currentView || identity !== interstitialIdentity || profileRef.current?.id !== identity ||
-        profileRef.current.is_premium) return;
+        profileRef.current.is_premium) { clear(); return; }
     const current = readAndroidInterstitialState(identity);
-    if (current.utcDay !== opportunity.utcDay) return;
-    const canShow = current.count >= current.nextAdAt && !interstitialUiBusy && !rewardedAdInProgressRef.current &&
-      !document.activeElement?.matches('textarea, input, [contenteditable="true"]');
+    if (current.utcDay !== opportunity.utcDay) { clear(); return; }
+    const due = current.count >= current.nextAdAt;
+    const editing = document.activeElement?.matches('textarea, input, [contenteditable="true"]');
+    const busy = loading || interstitialUiBusy;
+    // Start the grace period only if a committed response has to wait for UI.
+    // Rendering a long response on a slow device should not consume it.
+    const pending = deferredInterstitial.current;
+    const expiresAt = pending?.opportunity === opportunity ? pending.expiresAt : Date.now() + 350;
+    const remaining = expiresAt - Date.now();
+    const blocked = document.hidden || editing || rewardedAdInProgressRef.current || isPrivacyFormOpen;
+    // Allow a transient UI transition to finish only inside this response's
+    // display window. Never interrupt a new interaction or a resumed session.
+    if (due && busy && !blocked && remaining > 0) {
+      deferredInterstitial.current = { opportunity, expiresAt };
+      const cancel = () => {
+        if (deferredInterstitial.current?.opportunity !== opportunity) return;
+        deferredInterstitial.current = null;
+        recordAdEvent('interstitial.skipped', 'ui-busy');
+        interstitialRef.current?.onGenerationCompleted();
+        clear();
+      };
+      const timer = setTimeout(cancel, remaining);
+      const events = ['pointerdown', 'keydown', 'wheel', 'input', 'visibilitychange'] as const;
+      for (const event of events) document.addEventListener(event, cancel, true);
+      return () => {
+        clearTimeout(timer);
+        for (const event of events) document.removeEventListener(event, cancel, true);
+      };
+    }
+    deferredInterstitial.current = null;
+    clear();
+    const canShow = due && !blocked && !busy && remaining > 0;
+    if (due && !canShow) recordAdEvent('interstitial.skipped', editing ? 'input-focused' : 'ui-busy');
     interstitialRef.current?.onGenerationCompleted(canShow ? () => recordAndroidInterstitialShown(identity, current) : undefined);
-  }, [completedAndroidGeneration, currentView, interstitialIdentity, interstitialUiBusy, loading]);
+  }, [completedAndroidGeneration, currentView, interstitialIdentity, interstitialUiBusy, isPrivacyFormOpen, loading]);
 
   useEffect(() => {
     if (profile?.id) {
@@ -2424,6 +2454,10 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       return;
     }
 
+    if (IS_ANDROID_PLATFORM && !currentProfile.is_premium) {
+      textareaRef.current?.blur();
+      interstitialRef.current?.refresh();
+    }
     loadingRef.current = true;
     setLoading(true);
 
@@ -2640,7 +2674,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
         adId={getAdId('BANNER')}
         online={!isOffline}
         enabled={Boolean(hasProductionAdUnit('BANNER') && profile && !profile.is_premium && (session || isGuest) && !updateGateConfig?.blocked)}
-        suspended={showSplash || showOnboarding || currentView !== 'HOME' || isSessionBlocked || isOffline || showPremiumModal || showSavedModal || showRizzShareCard || showCreditsExhaustedModal || showPersonaModal || (isRewardedAdLoading && rewardedAdStatus !== 'pending') || isPrivacyFormOpen}
+        suspended={showSplash || showOnboarding || currentView !== 'HOME' || isSessionBlocked || isOffline || interstitialPresenting || showPremiumModal || showSavedModal || showRizzShareCard || showCreditsExhaustedModal || showPersonaModal || (isRewardedAdLoading && rewardedAdStatus !== 'pending') || isPrivacyFormOpen}
         onConsentReady={setPrivacyOptionsRequired}
       />
 

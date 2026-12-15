@@ -15,7 +15,54 @@ const source = ts.transpileModule(readFileSync(new URL('../services/androidInter
 }).outputText;
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 
-async function setup({ canPreload = () => true, recovery = false } = {}) {
+test('the App only defers a due interstitial within the same response and cancels on interaction', () => {
+  const app = ts.createSourceFile('App.tsx', readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'),
+    ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  let effect;
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText(app) === 'useEffect' &&
+        node.arguments[1]?.getText(app).startsWith('[completedAndroidGeneration,')) {
+      effect = node.arguments[0].getText(app);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(app);
+  assert.ok(effect);
+  const script = new vm.Script(ts.transpileModule('(' + effect + ')', {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText);
+  for (const action of ['clear', 'timeout', 'pointerdown', 'keydown', 'visibilitychange', 'editing', 'switch']) {
+    const listeners = new Map();
+    const opportunity = { count: 3, nextAdAt: 3, utcDay: 'today' };
+    let shown = 0, now = 0;
+    const state = {
+      completedAndroidGeneration: { identity: 'user', view: 'HOME', opportunity },
+      setCompletedAndroidGeneration: fn => { state.completedAndroidGeneration = fn(state.completedAndroidGeneration); },
+      currentView: 'HOME', interstitialIdentity: 'user', profileRef: { current: { id: 'user' } },
+      readAndroidInterstitialState: () => opportunity, loading: true, interstitialUiBusy: false,
+      deferredInterstitial: { current: null }, rewardedAdInProgressRef: { current: false }, isPrivacyFormOpen: false,
+      interstitialRef: { current: { onGenerationCompleted: fn => fn?.() } },
+      recordAndroidInterstitialShown: () => shown++, recordAdEvent() {},
+      Date: { now: () => now }, setTimeout: fn => listeners.set('timeout', fn), clearTimeout: () => listeners.delete('timeout'),
+      document: { addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key),
+        activeElement: { matches: () => action === 'editing' } },
+    };
+    const run = script.runInNewContext(state);
+    const cleanup = run();
+    assert.equal(shown, 0);
+    listeners.get(action)?.();
+    cleanup?.();
+    assert.equal(listeners.size, 0);
+    now = 150;
+    state.loading = false;
+    if (action === 'switch') state.interstitialIdentity = 'other';
+    run();
+    assert.equal(shown, action === 'clear' ? 1 : 0, action);
+    assert.equal(state.completedAndroidGeneration, null);
+  }
+});
+
+async function setup({ canPreload = () => true, recovery = false, stallShow = false } = {}) {
   let time = 1000, nextTimer = 0, foreground, readiness;
   let hostInteractive = false;
   let resolveLoad, rejectLoad;
@@ -26,14 +73,14 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
   };
   const imports = {
     '@capacitor-community/admob': {
-      InterstitialAdPluginEvents: { Showed: 'shown', Dismissed: 'dismissed', FailedToShow: 'failed', AdImpression: 'paid' },
+      InterstitialAdPluginEvents: { Loaded: 'loaded', FailedToLoad: 'loadFailed', Showed: 'shown', Dismissed: 'dismissed', FailedToShow: 'failed', AdImpression: 'paid' },
       RewardAdPluginEvents: { Dismissed: 'rewardDismissed' },
       AdMob: {
         prepareInterstitial({ adId }) {
           calls.push(['load', adId]);
           return new Promise((resolve, reject) => { resolveLoad = resolve; rejectLoad = reject; });
         },
-        async showInterstitial({ adId }) { calls.push(['show', adId]); },
+        async showInterstitial({ adId }) { calls.push(['show', adId]); if (stallShow) await new Promise(() => {}); },
         async addListener(name, fn) {
           listeners.set(name, fn);
           return { remove: async () => listeners.delete(name) };
@@ -52,12 +99,14 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
     clearTimeout: id => timers.delete(id),
   };
   vm.runInNewContext(source, context);
-  const controller = context.exports.startAndroidInterstitial('production-id', canPreload);
+  const presenting = [];
+  const controller = context.exports.startAndroidInterstitial('production-id', canPreload, active => presenting.push(active));
   await flush();
   return {
-    controller, ads, calls, events, foreground, readiness,
+    controller, ads, calls, events, foreground, readiness, presenting,
     setHostInteractive: value => { hostInteractive = value; },
-    emit: name => listeners.get(name)?.(),
+    emit: (name, info) => listeners.get(name)?.(info),
+    currentLoad: () => resolveLoad,
     load: async () => { resolveLoad({ adUnitId: 'sdk-id' }); await flush(); },
     failLoad: async () => { rejectLoad(new Error('No fill')); await flush(); },
     advance: async ms => {
@@ -67,6 +116,62 @@ async function setup({ canPreload = () => true, recovery = false } = {}) {
     },
   };
 }
+
+test('a lost bridge response can be recovered by the SDK load event without double counting', async () => {
+  const s = await setup();
+  s.emit('loaded', { adUnitId: 'other' });
+  assert.equal(s.events.some(([name]) => name === 'interstitial.loaded'), false);
+  s.emit('loaded', { adUnitId: 'production-id' });
+  await s.load();
+  assert.equal(s.events.filter(([name]) => name === 'interstitial.loaded').length, 1);
+  s.controller.onGenerationCompleted(() => {});
+  assert.deepEqual(s.calls[1], ['show', 'production-id']);
+  s.emit('shown'); s.emit('dismissed');
+  assert.deepEqual(s.presenting, [true, false]);
+  s.controller.stop();
+});
+
+test('a stalled preload retries once when eligible, ignoring stale results from the first load', async () => {
+  const s = await setup();
+  const late = s.currentLoad();
+  await s.advance(90000); await s.advance(29999);
+  assert.equal(s.calls.length, 1);
+  await s.advance(1);
+  assert.equal(s.calls.length, 2);
+  late({ adUnitId: 'production-id' }); s.emit('loaded', { adUnitId: 'production-id' }); await flush();
+  s.controller.onGenerationCompleted(() => assert.fail('stale load'));
+  assert.equal(s.calls.length, 2);
+  await s.load();
+  s.controller.onGenerationCompleted(() => {});
+  assert.deepEqual(s.calls[2], ['show', 'sdk-id']);
+  s.controller.stop();
+});
+
+test('missing native cache releases the fullscreen lock and preserves the new preload', async () => {
+  const s = await setup();
+  await s.load();
+  s.controller.onGenerationCompleted(() => assert.fail('no SDK show'));
+  s.emit('loadFailed', { code: -1 });
+  s.emit('loadFailed', { code: -1 });
+  assert.deepEqual(s.presenting, [true, false]);
+  await s.load();
+  s.controller.onGenerationCompleted(() => {});
+  assert.deepEqual(s.calls.map(([action]) => action), ['load','show','load','show']);
+  s.controller.stop();
+});
+
+test('a hung show call releases the banner only after stable host focus returns', async () => {
+  const s = await setup({ recovery: true, stallShow: true });
+  await s.load();
+  s.controller.onGenerationCompleted(() => assert.fail('no SDK confirmation'));
+  await s.advance(30000);
+  assert.deepEqual(s.presenting, [true]);
+  s.setHostInteractive(true);
+  await s.advance(1000); await s.advance(5000);
+  assert.deepEqual(s.presenting, [true, false]);
+  assert.deepEqual(s.calls.map(([action]) => action), ['load', 'show', 'load']);
+  s.controller.stop();
+});
 
 test('a loaded ad waits for another generation and advances only on an SDK show', async () => {
   const s = await setup();
@@ -138,6 +243,18 @@ test('preloads at startup and again at 6 and 11, then shows at 3, 8 and 13 acros
     if (generation === 6 || generation === 11) await s.load();
   }
   assert.deepEqual(displayedAt, [3, 8, 13]);
+  s.controller.stop();
+});
+
+test('an unused cache does not request a replacement until the app next checks eligibility', async () => {
+  const s = await setup();
+  await s.load();
+  await s.advance(55 * 60_000);
+  assert.deepEqual(s.calls, [['load', 'production-id']]);
+  s.controller.onGenerationCompleted(() => assert.fail('Expired ad cannot show'));
+  assert.deepEqual(s.calls, [['load', 'production-id'], ['load', 'production-id']]);
+  await s.load();
+  assert.equal(s.controller.isPresenting(), false);
   s.controller.stop();
 });
 

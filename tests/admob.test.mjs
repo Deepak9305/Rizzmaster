@@ -1592,10 +1592,11 @@ test('reward verification alone does not hide a banner; covering UI and Coach st
     showSplash: false, showOnboarding: false, currentView: 'HOME', isSessionBlocked: false,
     isOffline: false, showPremiumModal: false, showSavedModal: false, showRizzShareCard: false,
     showCreditsExhaustedModal: false, showPersonaModal: false, isPrivacyFormOpen: false,
-    isRewardedAdLoading: true, rewardedAdStatus: 'pending',
+    isRewardedAdLoading: true, rewardedAdStatus: 'pending', interstitialPresenting: false,
   };
   const suspended = overrides => vm.runInNewContext(expression, { ...base, ...overrides });
   assert.equal(suspended({}), false);
+  assert.equal(suspended({ interstitialPresenting: true }), true);
   assert.equal(suspended({ rewardedAdStatus: 'loading' }), true);
   assert.equal(suspended({ currentView: 'COACH' }), true);
   assert.equal(suspended({ showCreditsExhaustedModal: true }), true);

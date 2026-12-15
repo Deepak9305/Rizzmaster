@@ -7,19 +7,22 @@ import { SimpleAds } from './simpleAds';
 
 const CACHE_MS = 55 * 60_000;
 const RETRY_MS = 30_000;
+const LOAD_TIMEOUT_MS = 90_000;
 const HOST_RETURN_GRACE_MS = 5000;
 
 /** Owns one native interstitial. SDK callbacks alone advance the schedule. */
-export function startAndroidInterstitial(adId: string, canPreload: () => boolean) {
+export function startAndroidInterstitial(adId: string, canPreload: () => boolean, onPresenting?: (active: boolean) => void) {
   let stopped = false;
   let foreground = false;
   let listenersReady = false;
-  let loading = false;
+  let loading: { revision: number } | null = null;
+  let allowLoadEvents = true;
+  let loadTimer: ReturnType<typeof setTimeout> | undefined;
   let cached: { adUnitId: string; expiresAt: number } | null = null;
   let consentRevision = 0;
   let retryAt = 0;
   let skipGenerationAfterReward = false;
-  let presentation: { onShown: () => void; shown: boolean; acknowledged: boolean } | null = null;
+  let presentation: { onShown: () => void; shown: boolean } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let returnTimer: ReturnType<typeof setTimeout> | undefined;
   let interactiveSince: number | null = null;
@@ -32,26 +35,43 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     clearTimeout(timer);
     if (!listenersReady || !ready() || !canPreload() || loading || presentation || AdMobService.isRewardVideoShowing) return;
     const now = Date.now();
-    const nextLoad = cached?.expiresAt ?? retryAt;
-    if (nextLoad > now) {
-      timer = setTimeout(refresh, nextLoad - now);
+    if (cached && cached.expiresAt > now) return;
+    if (cached) {
+      recordAdEvent('interstitial.cache-expired');
+      cached = null;
+    }
+    if (retryAt > now) {
+      timer = setTimeout(refresh, retryAt - now);
       return;
     }
-    cached = null;
-    loading = true;
-    const revision = consentRevision;
+    const request = { revision: consentRevision };
+    loading = request;
     recordAdEvent('interstitial.request');
+    loadTimer = setTimeout(() => settleLoad(request, undefined, 'timeout'), LOAD_TIMEOUT_MS);
     void AdMob.prepareInterstitial({ adId }).then(({ adUnitId }) => {
-      if (stopped || revision !== consentRevision) return;
+      settleLoad(request, adUnitId);
+    }, error => settleLoad(request, undefined, error?.code));
+  };
+
+  // The Android plugin sends both a bridge result and an SDK event. Either
+  // can finish an outstanding load. Late promise results belong to their original request.
+  const settleLoad = (request: typeof loading, adUnitId?: string, code?: number | string) => {
+    if (stopped || !request || request !== loading) return;
+    clearTimeout(loadTimer);
+    loading = null;
+    // Events carry no request ID. After an abandoned request, only use
+    // request-specific bridge results so a late event cannot settle its replacement.
+    if (code === 'timeout' || request.revision !== consentRevision) allowLoadEvents = false;
+    if (request.revision !== consentRevision) {
+      recordAdEvent('interstitial.discarded-consent');
+    } else if (adUnitId) {
       cached = { adUnitId, expiresAt: Date.now() + CACHE_MS };
       recordAdEvent('interstitial.loaded');
-    }).catch(() => {
+    } else {
       retryAt = Date.now() + RETRY_MS;
-      recordAdEvent('interstitial.load-failed');
-    }).finally(() => {
-      loading = false;
-      refresh();
-    });
+      recordAdEvent('interstitial.load-failed', code);
+    }
+    refresh();
   };
 
   const confirmShown = () => {
@@ -65,13 +85,14 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     if (failed) recordAdEvent('interstitial.show-failed', code);
     else confirmShown(); // A dismissal also confirms that the SDK displayed it.
     presentation = null;
+    onPresenting?.(false);
     clearTimeout(returnTimer);
     returnTimer = undefined;
     interactiveSince = null;
     refresh();
   };
   const scheduleHostCheck = () => {
-    if (returnTimer !== undefined || !SimpleAds.state.presentationRecovery) return;
+    if (returnTimer !== undefined || !SimpleAds.state.presentationRecovery || !foreground) return;
     returnTimer = setTimeout(() => {
       returnTimer = undefined;
       void checkPresentation();
@@ -79,7 +100,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   };
   const checkPresentation = async () => {
     const attempt = presentation;
-    if (stopped || !attempt || (!attempt.shown && !attempt.acknowledged)) return;
+    if (stopped || !attempt) return;
     const interactive = foreground && !document.hidden &&
       await SimpleAds.isAdHostInteractive().catch(() => false);
     if (stopped || presentation !== attempt) return;
@@ -106,6 +127,17 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     else handles.add(handle);
   };
   void Promise.all([
+    observe(AdMob.addListener(InterstitialAdPluginEvents.Loaded, info => {
+      if (allowLoadEvents && info?.adUnitId === adId) settleLoad(loading, info.adUnitId);
+    })),
+    observe(AdMob.addListener(InterstitialAdPluginEvents.FailedToLoad, error => {
+      // The plugin also emits FailedToLoad for a show with no native cache.
+      if (Number(error?.code) === -1) {
+        if (presentation && !presentation.shown) finish(true, 'missing-native-cache');
+        return;
+      }
+      if (allowLoadEvents) settleLoad(loading, undefined, error?.code);
+    })),
     observe(AdMob.addListener(InterstitialAdPluginEvents.Showed, () => {
       if (!presentation || presentation.shown) return;
       confirmShown();
@@ -126,6 +158,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   const stopForeground = observeBannerForeground(active => {
     foreground = active;
     if (!active) interactiveSince = null;
+    else if (presentation) scheduleHostCheck();
     refresh();
   });
   const stopReadiness = AdMobService.subscribeReadiness(() => {
@@ -153,25 +186,26 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
       }
       if (!cached || cached.expiresAt <= now) {
         recordAdEvent('interstitial.skipped', 'no-ready-ad');
+        refresh();
         return;
       }
 
       const { adUnitId } = cached;
       cached = null;
-      const attempt = { onShown, shown: false, acknowledged: false };
+      const attempt = { onShown, shown: false };
       presentation = attempt;
+      onPresenting?.(true);
       recordAdEvent('interstitial.show-attempt');
-      void AdMob.showInterstitial({ adId: adUnitId }).then(() => {
-        if (stopped || presentation !== attempt) return;
-        attempt.acknowledged = true;
-        scheduleHostCheck();
-      }).catch(error => {
+      // Start even when the bridge loses both the acknowledgement and show event.
+      scheduleHostCheck();
+      void AdMob.showInterstitial({ adId: adUnitId }).catch(error => {
         if (!stopped && presentation === attempt && !attempt.shown) finish(true, error?.code);
       });
     },
     stop() {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(loadTimer);
       clearTimeout(returnTimer);
       stopForeground();
       stopReadiness();

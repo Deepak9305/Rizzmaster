@@ -4,9 +4,21 @@ import { BANNER_HEIGHT, BANNER_WIDTH } from './nativeBannerService';
 
 // Keep the bridge name compatible with APKs which already expose bottom insets.
 const BottomNavigationInset = registerPlugin<{
-    getBannerGeometry(): Promise<{ density: number; webViewOffsetDp: number; bottomInsetDp: number; widthDp?: number; heightDp?: number; adaptive?: boolean }>;
+    getBannerGeometry(): Promise<{ density: number; webViewOffsetDp: number; bottomInsetDp: number; widthDp?: number; heightDp?: number; adaptive?: boolean; bannerVisible?: boolean }>;
     setBannerPosition(options: { margin: number }): Promise<{ updated: boolean }>;
 }>('BottomNavigationInset');
+
+// Placement may be cached across modals, visibility must always be read live.
+export const readNativeBannerVisible = async (): Promise<boolean | undefined> => {
+    if (!Capacitor.isPluginAvailable('BottomNavigationInset')) return undefined;
+    try {
+        const geometry = await AdMobService.withNativeTimeout('Banner visibility', BottomNavigationInset.getBannerGeometry(), 1500);
+        return geometry.bannerVisible;
+    } catch {
+        // A slow bridge or an older APK gives no evidence that a view was lost.
+        return undefined;
+    }
+};
 
 export const calculateBannerMargin = (
     topCss: number,

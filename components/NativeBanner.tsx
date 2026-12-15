@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NativeBannerController, type BannerMode, BANNER_WIDTH } from '../services/nativeBannerService';
-import { getBannerPlacement, moveNativeBanner } from '../services/bottomNavigationInset';
+import { getBannerPlacement, moveNativeBanner, readNativeBannerVisible } from '../services/bottomNavigationInset';
 import { canUseNativeAdMob } from '../services/nativeCapabilities';
 import { observeBannerForeground } from '../services/bannerLifecycle';
 import { SimpleAds, usesSimpleAds } from '../services/simpleAds';
@@ -70,9 +70,17 @@ const NativeBanner: React.FC<NativeBannerProps> = ({ adId, enabled, suspended, o
         let frame = 0;
         let version = 0;
         let lastMeasurement = '';
+        let retries = 0;
+        let retry: ReturnType<typeof setTimeout> | undefined;
+        const retryMeasurement = () => {
+            if (retries++ < 4) retry = setTimeout(schedule, 150 * retries);
+        };
         const measure = async (measurement: number) => {
             const anchor = document.querySelector('.native-banner-anchor');
-            if (!(anchor instanceof HTMLElement) || !anchor.getBoundingClientRect().height) return;
+            if (!(anchor instanceof HTMLElement) || !anchor.getBoundingClientRect().height) {
+                retryMeasurement();
+                return;
+            }
             const key = `${Math.round(anchor.getBoundingClientRect().top * devicePixelRatio)}:${innerWidth}:${devicePixelRatio}:${window.visualViewport?.offsetTop ?? 0}`;
             // The keyboard changes viewport height, not banner geometry. Avoid
             // bridge traffic and reconciliation for identical measurements.
@@ -94,15 +102,19 @@ const NativeBanner: React.FC<NativeBannerProps> = ({ adId, enabled, suspended, o
                 lastMeasurement = key;
                 return;
             }
-            controller ??= new NativeBannerController(adId, placement.margin, reserveSlot, required => consentObserver?.(required), moveNativeBanner);
+            controller ??= new NativeBannerController(adId, placement.margin, reserveSlot, required => consentObserver?.(required), moveNativeBanner, readNativeBannerVisible);
             await controller.setNetworkAvailable(online);
+            if (cancelled || measurement !== version) return;
             await controller.setTopMargin(placement.margin, placement.widthDp, placement.heightDp, placement.adaptive);
             if (!cancelled && measurement === version) {
                 await controller.setMode('visible');
-                lastMeasurement = key;
+                if (cancelled || measurement !== version) return;
+                if (placement.nativeGeometryVerified) lastMeasurement = key;
+                else retryMeasurement();
             }
         };
         const schedule = () => {
+            clearTimeout(retry);
             const measurement = ++version;
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => { void measure(measurement); });
@@ -116,6 +128,7 @@ const NativeBanner: React.FC<NativeBannerProps> = ({ adId, enabled, suspended, o
         schedule();
         return () => {
             cancelled = true;
+            clearTimeout(retry);
             cancelAnimationFrame(frame);
             observer.disconnect();
             window.removeEventListener('resize', schedule);

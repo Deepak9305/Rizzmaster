@@ -47,8 +47,8 @@ function setup() {
       for (const [id, timer] of [...timers]) if (timer.at <= time) { timers.delete(id); timer.fn(); }
       await flush();
     },
-    banner: () => { const { SimpleBannerController } = load('../services/simpleBanner.ts', { ...imports, './simpleAds': { SimpleAds: ads, bounded: ads.withNativeTimeout } }, clock);
-      return new SimpleBannerController('banner', 60, () => {}, () => {}, async () => true); },
+    banner: (move = async () => true, visible) => { const { SimpleBannerController } = load('../services/simpleBanner.ts', { ...imports, './simpleAds': { SimpleAds: ads, bounded: ads.withNativeTimeout } }, clock);
+      return new SimpleBannerController('banner', 60, () => {}, () => {}, move, visible); },
   };
 }
 
@@ -239,6 +239,64 @@ test('banner reuses loaded view through keyboard-like geometry updates and suspe
   assert.equal(s.calls.filter(x => x === 'banner').length, 1);
   s.events.get('banner-error')(); await s.advance(29_999); assert.equal(s.calls.filter(x => x === 'banner').length, 1);
   await s.advance(1); assert.equal(s.calls.filter(x => x === 'banner').length, 2);
+  await banner.dispose(); s.runtime.stop();
+});
+test('a lost banner after fullscreen return is replaced once after checking resume and placement', async () => {
+  const s = setup(); await flush();
+  let present = true;
+  const banner = s.banner(async () => present, async () => present);
+  await banner.setMode('visible'); s.events.get('banner-loaded')(); await flush();
+  await banner.setMode('hidden');
+  present = false;
+  await banner.setMode('visible');
+  await banner.setMode('visible');
+  await s.advance(249);
+  assert.deepEqual(s.calls, ['banner', 'hide', 'resume']);
+  await s.advance(1);
+  assert.deepEqual(s.calls, ['banner', 'hide', 'resume', 'remove', 'banner']);
+  s.events.get('banner-loaded')(); await flush(); await s.advance(250);
+  assert.equal(s.calls.filter(x => x === 'banner').length, 2);
+  assert.equal(s.counters.includes('banner.impression'), false);
+  await banner.dispose(); s.runtime.stop();
+});
+test('a hidden loaded banner is restored without a new request and only SDK impressions count', async () => {
+  const s = setup(); await flush();
+  const banner = s.banner(undefined, async () => s.calls.includes('resume'));
+  await banner.setMode('visible'); s.events.get('banner-loaded')(); await flush();
+  await s.advance(250);
+  assert.deepEqual(s.calls, ['banner', 'resume']);
+  assert.ok(s.counters.includes('banner.restored'));
+  assert.equal(s.counters.includes('banner.impression'), false);
+  s.events.get('banner-impression')();
+  assert.equal(s.counters.filter(x => x === 'banner.impression').length, 1);
+  await banner.dispose(); s.runtime.stop();
+});
+test('a visibility result received after backgrounding cannot restore or recreate a banner', async () => {
+  const s = setup(); await flush();
+  let resolve;
+  const banner = s.banner(undefined, () => new Promise(done => { resolve = done; }));
+  await banner.setMode('visible'); s.events.get('banner-loaded')(); await flush();
+  s.foreground(false); resolve(false); await flush(); await s.advance(30000);
+  assert.deepEqual(s.calls, ['banner', 'hide']);
+  await banner.dispose(); s.runtime.stop();
+});
+test('older bridge without visibility or positioning leaves the SDK banner alone', async () => {
+  const s = setup(); await flush();
+  const banner = s.banner(async () => false, async () => undefined);
+  await banner.setMode('visible'); s.events.get('banner-loaded')(); await flush();
+  for (let i = 0; i < 5; i++) await s.advance(1000);
+  await banner.setMode('hidden'); await banner.setMode('visible'); await s.advance(90000);
+  assert.deepEqual(s.calls, ['banner', 'hide', 'resume']);
+  await banner.dispose(); s.runtime.stop();
+});
+test('a failed banner waits for eligibility after the retry deadline', async () => {
+  const s = setup(); await flush();
+  const banner = s.banner();
+  await banner.setMode('visible'); s.events.get('banner-error')();
+  s.foreground(false); await flush(); await s.advance(31000);
+  assert.deepEqual(s.calls, ['banner']);
+  s.foreground(true); await flush();
+  assert.deepEqual(s.calls, ['banner', 'banner']);
   await banner.dispose(); s.runtime.stop();
 });
 test('privacy revocation removes banner and discards cached reward', async () => {

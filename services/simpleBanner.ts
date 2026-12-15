@@ -16,16 +16,25 @@ export class SimpleBannerController {
     private sizeDirty = false;
     private online = true;
     private retryAt = 0;
+    private verify = false;
+    private recheckAt = 0;
+    private lastReplacement = -Infinity;
+    private positionFailures = 0;
     private timer: ReturnType<typeof setTimeout> | null = null;
     private loadTimer: ReturnType<typeof setTimeout> | null = null;
     private queue: Promise<void> = Promise.resolve();
     private listeners: PluginListenerHandle[] = [];
     private unsubscribe: () => void;
     constructor(private adId: string, private margin: number, private reserve: (height: number) => void,
-        private consentReady: (required: boolean) => void, private move?: (margin: number) => Promise<boolean>) {
+        private consentReady: (required: boolean) => void, private move?: (margin: number) => Promise<boolean>,
+        private readVisible?: () => Promise<boolean | undefined>) {
         this.unsubscribe = SimpleAds.subscribeReadiness(() => { void this.reconcile(); });
     }
-    setMode(mode: 'visible' | 'hidden' | 'removed') { this.desired = mode; return this.reconcile(); }
+    setMode(mode: 'visible' | 'hidden' | 'removed') {
+        if (mode === 'visible') this.verify = true;
+        this.desired = mode;
+        return this.reconcile();
+    }
     setNetworkAvailable(online: boolean) { this.online = online; return this.reconcile(); }
     setTopMargin(margin: number, width = this.width, height = this.height, adaptive = this.adaptive) {
         this.sizeDirty ||= this.attached && (adaptive !== this.adaptive || (adaptive && width !== this.width));
@@ -42,11 +51,11 @@ export class SimpleBannerController {
         this.retryAt = Date.now() + 30_000;
         this.schedule();
     }
-    private schedule() {
+    private schedule(delay = this.retryAt - Date.now()) {
         if (this.timer) clearTimeout(this.timer);
         this.timer = null;
         if (!this.disposed && this.desired === 'visible' && this.online && SimpleAds.active) {
-            this.timer = setTimeout(() => { this.timer = null; void this.reconcile(); }, Math.max(1000, this.retryAt - Date.now()));
+            this.timer = setTimeout(() => { this.timer = null; void this.reconcile(); }, Math.max(1, delay));
         }
     }
     private reconcile() {
@@ -70,6 +79,7 @@ export class SimpleBannerController {
             await add(BannerAdPluginEvents.Loaded, () => {
                 if (!this.attached) return;
                 this.loaded = true;
+                this.verify = true;
                 this.retryAt = 0;
                 this.clearTimers();
                 recordAdEvent('banner.loaded');
@@ -77,7 +87,9 @@ export class SimpleBannerController {
             });
             await add(BannerAdPluginEvents.FailedToLoad, () => {
                 // Upstream destroys the view even when an automatic refresh fails.
+                if (!this.attached) return;
                 this.attached = this.loaded = this.visible = false;
+                this.recheckAt = 0;
                 this.reserve(0); this.clearTimers();
                 recordAdEvent('banner.failed'); this.retry();
             });
@@ -92,7 +104,47 @@ export class SimpleBannerController {
         this.clearTimers();
         if (this.attached) await bounded('Banner removal', AdMob.removeBanner());
         this.attached = this.visible = this.loaded = false;
+        this.recheckAt = 0;
         this.reserve(0);
+    }
+    private eligible() {
+        return !this.disposed && this.desired === 'visible' && this.online && !this.sizeDirty &&
+            SimpleAds.ready() && !SimpleAds.isRewardVideoShowing;
+    }
+    private async verifyView(resumed: boolean) {
+        if (!this.readVisible || !this.verify || !this.loaded) return;
+        if (this.recheckAt > Date.now()) { this.schedule(this.recheckAt - Date.now()); return; }
+        const visible = await this.readVisible();
+        if (!this.eligible() || !this.attached) return;
+        if (visible !== false) {
+            if (visible && this.recheckAt) recordAdEvent('banner.restored');
+            this.recheckAt = 0;
+            this.verify = false;
+            return;
+        }
+        // Android can resolve resumeBanner even if there is no AdView. Give
+        // the existing view a frame to reattach before testing for actual loss.
+        if (!this.recheckAt) {
+            recordAdEvent('banner.hidden-after-load');
+            if (!resumed) await bounded('Banner restore', AdMob.resumeBanner());
+            if (!this.eligible() || !this.attached) return;
+            this.recheckAt = Date.now() + 250;
+            this.schedule(250);
+            return;
+        }
+        const present = await this.move?.(this.margin);
+        if (!this.eligible() || !this.attached) return;
+        this.recheckAt = 0;
+        if (present === false && Date.now() - this.lastReplacement >= 30_000) {
+            this.lastReplacement = Date.now();
+            recordAdEvent('banner.recreate-missing');
+            await this.remove();
+            if (this.eligible()) void this.reconcile();
+        } else {
+            // Preserve an attached ad and retry resume without issuing ad requests.
+            this.visible = false;
+            this.retry();
+        }
     }
     private async update() {
         this.consentReady(SimpleAds.isPrivacyOptionsRequired());
@@ -102,6 +154,7 @@ export class SimpleBannerController {
         }
         if (this.desired !== 'visible' || !this.online || !SimpleAds.active || SimpleAds.isRewardVideoShowing) {
             this.clearTimers();
+            this.recheckAt = 0;
             if (this.attached && this.visible) await bounded('Banner hide', AdMob.hideBanner());
             this.visible = false; this.reserve(0); return;
         }
@@ -110,7 +163,7 @@ export class SimpleBannerController {
         if (this.retryAt > Date.now()) { this.schedule(); return; }
         await this.listen();
         // State can change during listener registration.
-        if (this.desired !== 'visible' || !SimpleAds.ready() || !this.online || this.disposed) return;
+        if (!this.eligible() || this.retryAt > Date.now()) return;
         if (!this.attached) {
             recordAdEvent('banner.request');
             this.attached = true; this.visible = true; this.loaded = false;
@@ -119,25 +172,39 @@ export class SimpleBannerController {
                     adSize: this.adaptive ? BannerAdSize.ADAPTIVE_BANNER : BannerAdSize.BANNER,
                     position: BannerAdPosition.TOP_CENTER, margin: this.margin }));
             } catch (error) {
-                await this.remove(); throw error;
+                if (!this.loaded) { await this.remove(); throw error; }
             }
+            if (!this.eligible() || !this.attached) return;
             this.dirty = true;
+            this.positionFailures = 0;
         }
-        if (this.dirty && this.attached) {
-            const margin = this.margin;
-            if (this.move && !await this.move(margin)) throw new Error('Banner view not available for placement');
-            this.dirty = margin !== this.margin;
-        }
-        if (this.attached && !this.visible) {
-            await bounded('Banner resume', AdMob.resumeBanner()); this.visible = true;
-        }
-        if (this.attached) this.reserve(this.height);
-        if (!this.loaded && !this.loadTimer && this.attached) {
-            this.loadTimer = setTimeout(() => {
-                this.loadTimer = null;
-                this.queue = this.queue.then(async () => { await this.remove(); this.retry(); }).catch(() => this.retry());
+        if (!this.loaded && !this.loadTimer) {
+            const timer = this.loadTimer = setTimeout(() => {
+                this.queue = this.queue.then(async () => {
+                    if (this.loadTimer !== timer || this.loaded || !this.attached || !this.eligible()) return;
+                    recordAdEvent('banner.load-timeout');
+                    await this.remove();
+                    this.retry();
+                }).catch(() => this.retry());
             }, 90000);
         }
+        if (this.dirty) {
+            const margin = this.margin;
+            const moved = await this.move?.(margin).catch(() => false);
+            if (!this.eligible() || !this.attached) return;
+            this.dirty = margin !== this.margin || (moved === false && ++this.positionFailures <= 3);
+            if (moved !== false) this.positionFailures = 0;
+            if (this.dirty) this.schedule(500);
+        }
+        const resumed = !this.visible;
+        if (resumed) {
+            await bounded('Banner resume', AdMob.resumeBanner());
+            if (!this.attached) return;
+            this.visible = this.verify = true;
+            if (!this.eligible()) return;
+        }
+        this.reserve(this.height);
+        await this.verifyView(resumed);
     }
     async dispose() {
         this.disposed = true; this.unsubscribe(); this.clearTimers();
