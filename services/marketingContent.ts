@@ -54,6 +54,128 @@ export interface BlogPost {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    slug: 'when-a-joke-stops-being-funny',
+    title: 'When a Joke Stops Being Funny: What to Say When Someone Takes Banter Too Far',
+    seoTitle: 'What to Say When Someone Takes a Joke Too Far',
+    description: 'Practical responses for hurtful jokes from friends, dates, and coworkers, including what to say after “you’re too sensitive” and how to handle repeated digs.',
+    excerpt: 'If a joke crosses a line, name the subject and ask for a change. “I’m happy to joke around. Leave my body out of it.” Start briefly, then judge what they do after you ask. Repeated digs deserve a firmer response.',
+    date: '2026-12-15',
+    updatedAt: '2026-12-15',
+    readingTime: '9 min read',
+    category: 'Communication',
+    author: 'jake',
+    keywords: ['what to say when someone takes a joke too far', 'how to respond to hurtful jokes', 'banter vs bullying', 'you are too sensitive comeback', 'friend keeps making jokes about me', 'hurtful jokes on a date'],
+    image: '/blog/banter-too-far-friends.jpg',
+    imageWebp: '/blog/banter-too-far-friends.webp',
+    imageAlt: 'Adults laughing together around a board game at a shared table',
+    imageCaption: 'Shared laughter works best when everyone can say that a subject has stopped being fun.',
+    resources: [
+      { label: 'Acas guidance on bullying at work, including unintended behaviour', url: 'https://www.acas.org.uk/bullying-at-work' }
+    ],
+    faqs: [
+      { question: 'What should I say when someone takes a joke too far?', answer: 'Name the topic and the change you want. Try “Leave my appearance out of the jokes” or “That story was private. Please stop repeating it.” A short request gives the person a clear way to correct course.' },
+      { question: 'How do I respond to “you’re too sensitive”?', answer: 'Return to the request instead of debating your personality. “We can see it differently. I’m asking you to stop joking about that.” If they keep going, end the exchange or follow through on a boundary you can control.' },
+      { question: 'Is banter bullying?', answer: 'Friendly teasing and bullying can look similar from outside. Look at whether people can opt out, whether one person keeps becoming the target, and what happens after someone asks for a topic to stop. At work, Acas notes that bullying can include a single incident or a pattern and may be unintended.' },
+      { question: 'Can I bring up a hurtful joke the next day?', answer: 'Yes. Refer to the specific comment and make a clear request. “About the joke at dinner yesterday, I laughed because I felt awkward. I don’t want my breakup used as a punchline again.” You can clarify a reaction after the moment has passed.' }
+    ],
+    sections: [
+      {
+        heading: 'Start with a line you can actually say',
+        paragraphs: [
+          'Someone gets a laugh at your expense. You smile automatically, then spend the next ten minutes wondering whether to speak up. By the time you find the words, the group has moved on. Now even mentioning it feels like a bigger event than the original comment.',
+          'Keep the first response small enough to use in the moment. “Leave my salary out of it.” “That one landed badly.” “You can retire that joke.” Choose the line that matches how serious you feel. Deliver it at your ordinary speaking volume, then let the other person answer.',
+          'Specific language gives the conversation somewhere to go. “You always disrespect me” opens an argument about your entire relationship. “Please stop telling that story about my breakup” identifies one behaviour they can change immediately. The examples in this guide are illustrative, so adapt them to your relationship and setting.'
+        ],
+        bullets: [
+          'For a mild first misfire, try “Too personal. Pick another subject.”',
+          'For a clear boundary, try “Don’t joke about my body.”',
+          'For a private detail, try “I told you that in confidence. Leave it out.”',
+          'For a repeat, try “I’ve asked you to stop. I’m leaving this conversation.”'
+        ]
+      },
+      {
+        heading: 'Look at who gets to stop the joke',
+        paragraphs: [
+          'A useful way to judge banter is to notice who has control over it. Can you change the subject without being mocked again? Can the person receiving the joke say it missed? Does everyone get a turn, or does the group keep returning to the same person’s appearance, accent, money, or dating life?',
+          'You can enjoy teasing about being competitive at board games and dislike jokes about being single. Giving someone permission to tease you once does not settle every future subject. The difference may also depend on the audience. Something funny between two close friends can feel exposing in front of strangers.',
+          'Their response to your request provides more information than their original intention. “Sorry, I didn’t realise” followed by a subject change makes room for repair. Repeating the line louder, recruiting the group to judge you, or turning your reaction into the next punchline makes the problem harder to dismiss as a simple misunderstanding.'
+        ]
+      },
+      {
+        heading: 'When a friend makes you the regular punchline',
+        paragraphs: [
+          'Imagine a friend introduces you at dinner by mentioning your last three unsuccessful dates. You could return fire with their most embarrassing story, but that creates another person who has been exposed. A more direct response is “You’ve had your laugh. Leave my dating life out of the introductions.” Then introduce yourself on your own terms.',
+          'If the friendship matters and this has become a habit, discuss it privately when there is no audience to entertain. “At dinner you brought up my dating history again. I felt put on the spot. I want you to stop using that as material when we’re with people.” Keep one concrete example ready in case they genuinely do not know which moment you mean.',
+          'A friend may say they thought you liked it because you laughed. You can acknowledge the mixed signal without withdrawing the request. “I laughed because I didn’t know what else to do. I’m telling you now that I don’t enjoy it.” The next gathering will show whether that clarification changed anything.'
+        ]
+      },
+      {
+        heading: 'On a date, separate playful interest from a personal dig',
+        paragraphs: [
+          'Early dating gives people very little shared history to judge a joke against. A tease about stealing the last chip might feel easy. A comment that you look older than your photos, should eat less, or seem desperate asks you to absorb a personal criticism while keeping the atmosphere light.',
+          'If you want to continue the date, try “I like a bit of teasing. Comments about my appearance don’t work for me.” That gives them a clear chance to adjust. A useful response sounds like “Fair enough, sorry” and moves on. You can decide whether the rest of the evening feels comfortable.',
+          'If they say “I’m just testing whether you can take a joke,” answer the actual situation. “I’ve told you where the line is.” If they keep testing it, you can finish the date. Arrange your own way home and use a brief exit if that feels easier. Continuing the evening is a choice, even if the other person insists you are overreacting.'
+        ],
+        image: '/blog/banter-too-far-date.jpg',
+        imageWebp: '/blog/banter-too-far-date.webp',
+        imageAlt: 'Two adults talking attentively across a table on an outdoor terrace',
+        imageCaption: 'A direct request lets a date show whether they can adjust when a joke misses.'
+      },
+      {
+        heading: 'Answer “you’re too sensitive” without defending your whole personality',
+        paragraphs: [
+          '“You’re too sensitive” changes the topic from what they said to what sort of person you are. Defending yourself with a list of jokes you have enjoyed can keep you in that argument for a long time. Bring the exchange back to the behaviour you asked them to change.',
+          'For example, they say “Everyone else thought it was funny.” You answer “They can enjoy it. I’m asking you to leave my family out of it.” They say “I didn’t mean anything by it.” You answer “Okay. Now you know I don’t like that subject.” They say “Can’t say anything around you.” You answer “There’s plenty we can joke about. This topic is off limits.”',
+          'Say your request once more if it helps, then decide what you will do. If the exchange has become circular, “We’re repeating ourselves, so I’m going to step away” closes it. Further explanation rarely adds much once the person can accurately repeat your request and still chooses to ignore it.'
+        ]
+      },
+      {
+        heading: 'At work, keep the correction clear and factual',
+        paragraphs: [
+          'A colleague jokes that you are the team’s “diversity hire” or turns your presentation mistake into a running nickname. The pressure to appear easygoing can be stronger when that person controls work, introductions, or opportunities. Use language that identifies the comment and the professional boundary.',
+          '“Please use my name.” “Keep comments about my accent out of meetings.” “If there is an issue with my work, give me specific feedback.” If speaking privately feels workable, follow up with the exact incident and your request. Keep a factual record of recurring comments, dates, witnesses, and any messages.',
+          'Acas, the UK workplace advice service, explains that workplace bullying can involve humiliating behaviour, can happen once or repeatedly, and may be unintended. Its guidance provides context rather than a verdict on your situation. For repeated or serious incidents, check your workplace process and seek appropriate local advice or support from a manager, union representative, or HR contact. Choose a route that accounts for the power involved.'
+        ],
+        image: '/blog/banter-too-far-work.jpg',
+        imageWebp: '/blog/banter-too-far-work.webp',
+        imageAlt: 'Two adults discussing a project at a studio table with notes and material samples',
+        imageCaption: 'Specific feedback and respectful humour leave room for people to contribute at work.'
+      },
+      {
+        heading: 'In a group chat, answer once and stop feeding the pile-on',
+        paragraphs: [
+          'Text removes the pause, expression, and change in tone that might help a joke stop in person. One person posts a screenshot, someone adds a laughing reaction, and suddenly your private conversation has become entertainment. Reply to the part that needs correcting before writing a long explanation.',
+          '“That screenshot was private. Delete it and don’t repost my messages.” Or “I’m fine with jokes about the game. Stop commenting on my body.” You can make the request in the same channel where the comment appeared, especially when other people need to understand why the subject is being dropped.',
+          'If people keep piling on, save relevant messages if you may need them, then mute or leave the thread. Consider contacting the group administrator about removal or the group’s rules. A public argument can give the exchange more attention while making you feel worse. Decide whether there is a practical action available before responding again.'
+        ]
+      },
+      {
+        heading: 'If you froze or laughed, you can still bring it up later',
+        paragraphs: [
+          'A fast laugh can be the easiest available response when you feel caught out. You might also need time to understand why the comment hurt. Either way, the fact that the conversation continued gives you a starting point for clarification.',
+          'Send something short. “About the joke at lunch, I laughed in the moment, but I didn’t like my divorce being discussed like that. Please leave it out next time.” If they say you should have spoken sooner, you can answer “I’m saying it now because I want the next time to be different.”',
+          'Avoid rebuilding the entire evening in a message unless the details are necessary. Include what happened, the subject you want left alone, and the change you are asking for. Let the response tell you whether a longer conversation would be worthwhile.'
+        ]
+      },
+      {
+        heading: 'If you were the one who went too far',
+        paragraphs: [
+          'The useful repair is short and specific. “That comment about your breakup was out of line. I’m sorry. I won’t bring it up as a joke again.” If you shared something private, remove it where possible and ask anyone you sent it to to do the same.',
+          'Give the person room to remain annoyed. Asking “Are we good?” repeatedly can make them responsible for easing your discomfort before they have had a chance to recover. If there is a factual misunderstanding, explain it after acknowledging the comment and listening to their account.',
+          'If you are watching someone else get targeted, a small intervention can help. “Let’s leave that alone” or “They’ve asked us to stop” changes what the group is rewarding. Check in afterward without demanding that the person turn the incident into a bigger discussion.'
+        ]
+      },
+      {
+        heading: 'Choose your next step by what changes',
+        paragraphs: [
+          'After an ordinary misfire, a correction and a subject change may be enough. For a recurring pattern, look for follow-through. Does the friend stop using that story? Does the date adjust? Does the colleague return to the nickname when an audience appears?',
+          'Match your next step to what you can control. You might share fewer private details with that friend, leave a gathering when the same topic returns, decline another date, or use a workplace reporting route. State a consequence only when you are prepared and able to follow it through.',
+          'For the next awkward moment, choose one sentence in advance. “Leave that subject out.” Practise saying it without adding a nervous paragraph afterward. The person gets a clear request, and you get a clearer answer about whether spending time with them can feel comfortable again.'
+        ]
+      }
+    ]
+  },
+  {
     slug: 'why-walking-into-a-room-alone-feels-uncomfortable',
     title: 'Why Walking Into a Room Alone Feels So Uncomfortable, and How to Enter Without Performing',
     seoTitle: 'Why Walking Into a Room Alone Feels Uncomfortable',
