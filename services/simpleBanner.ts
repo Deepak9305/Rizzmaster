@@ -27,7 +27,8 @@ export class SimpleBannerController {
     private unsubscribe: () => void;
     constructor(private adId: string, private margin: number, private reserve: (height: number) => void,
         private consentReady: (required: boolean) => void, private move?: (margin: number) => Promise<boolean>,
-        private readVisible?: () => Promise<boolean | undefined>) {
+        private readVisible?: () => Promise<boolean | undefined>,
+        private onSize?: (width: number, height: number) => void) {
         this.unsubscribe = SimpleAds.subscribeReadiness(() => { void this.reconcile(); });
     }
     setMode(mode: 'visible' | 'hidden' | 'removed') {
@@ -39,6 +40,7 @@ export class SimpleBannerController {
     setTopMargin(margin: number, width = this.width, height = this.height, adaptive = this.adaptive) {
         this.sizeDirty ||= this.attached && (adaptive !== this.adaptive || (adaptive && width !== this.width));
         this.dirty ||= this.margin !== margin;
+        if (this.margin !== margin) this.positionFailures = 0;
         this.margin = margin; this.width = width; this.height = height; this.adaptive = adaptive;
         return this.reconcile();
     }
@@ -68,7 +70,7 @@ export class SimpleBannerController {
     }
     private async listen() {
         if (this.listeners.length) return;
-        const add = async (event: any, callback: () => void) => {
+        const add = async (event: any, callback: (info: any) => void) => {
             let expired = false;
             const registration = AdMob.addListener(event, callback);
             void registration.then(handle => { if (expired || this.disposed) void handle.remove().catch(() => {}); }).catch(() => {});
@@ -80,25 +82,39 @@ export class SimpleBannerController {
                 if (!this.attached) return;
                 this.loaded = true;
                 this.verify = true;
+                if (this.positionFailures) {
+                    this.positionFailures = 0;
+                    this.dirty = true;
+                }
                 this.retryAt = 0;
                 this.clearTimers();
                 recordAdEvent('banner.loaded');
                 void this.reconcile();
             });
-            await add(BannerAdPluginEvents.FailedToLoad, () => {
+            await add(BannerAdPluginEvents.FailedToLoad, error => {
                 // Upstream destroys the view even when an automatic refresh fails.
                 if (!this.attached) return;
                 this.attached = this.loaded = this.visible = false;
                 this.recheckAt = 0;
                 this.reserve(0); this.clearTimers();
-                recordAdEvent('banner.failed'); this.retry();
+                recordAdEvent('banner.failed', error?.code); this.retry();
             });
+            if (this.onSize && BannerAdPluginEvents.SizeChanged) {
+                await add(BannerAdPluginEvents.SizeChanged, size => this.applySize(size));
+            }
         } catch (error) {
             this.listeners.splice(0).forEach(handle => { void handle.remove().catch(() => {}); });
             throw error;
         }
         // Optional telemetry must never block banner loading.
         void add(BannerAdPluginEvents.AdImpression, () => recordAdEvent('banner.impression')).catch(() => {});
+        if (BannerAdPluginEvents.AdPaid) {
+            void add(BannerAdPluginEvents.AdPaid, info => recordAdEvent('banner.paid-event', info?.networkName)).catch(() => {});
+        }
+    }
+    private applySize(size?: { width: number; height: number }) {
+        if (size && this.attached && this.eligible() && Number.isFinite(size.width) && Number.isFinite(size.height) &&
+            size.width > 0 && size.height > 0) this.onSize?.(size.width, size.height);
     }
     private async remove() {
         this.clearTimers();
@@ -111,9 +127,20 @@ export class SimpleBannerController {
         return !this.disposed && this.desired === 'visible' && this.online && !this.sizeDirty &&
             SimpleAds.ready() && !SimpleAds.isRewardVideoShowing;
     }
+    private missingView(error: unknown) {
+        const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? error);
+        return /banner.*(?:never shown|removed before|not (?:available|found)|no cached view)|no cached view/i.test(message);
+    }
     private async verifyView(resumed: boolean) {
-        if (!this.readVisible || !this.verify || !this.loaded) return;
+        if (!this.verify || (!this.loaded && !resumed && !this.recheckAt)) return;
         if (this.recheckAt > Date.now()) { this.schedule(this.recheckAt - Date.now()); return; }
+        if (this.onSize && SimpleAds.state.bannerSizing) {
+            try {
+                this.applySize(await bounded('Displayed banner size', AdMob.getBannerSize(), 1500));
+            } catch { /* Keep the reserved size and native visibility check. */ }
+        }
+        if (!this.eligible() || !this.attached) return;
+        if (!this.readVisible) { this.verify = false; return; }
         const visible = await this.readVisible();
         if (!this.eligible() || !this.attached) return;
         if (visible !== false) {
@@ -126,6 +153,8 @@ export class SimpleBannerController {
         // the existing view a frame to reattach before testing for actual loss.
         if (!this.recheckAt) {
             recordAdEvent('banner.hidden-after-load');
+            if (this.move) await this.move(this.margin).catch(() => false);
+            if (!this.eligible() || !this.attached) return;
             if (!resumed) await bounded('Banner restore', AdMob.resumeBanner());
             if (!this.eligible() || !this.attached) return;
             this.recheckAt = Date.now() + 250;
@@ -142,7 +171,8 @@ export class SimpleBannerController {
             if (this.eligible()) void this.reconcile();
         } else {
             // Preserve an attached ad and retry resume without issuing ad requests.
-            this.visible = false;
+            // Keep tracking the possibly visible view so an ineligible screen
+            // can still hide it while we wait for the next check.
             this.retry();
         }
     }
@@ -155,7 +185,14 @@ export class SimpleBannerController {
         if (this.desired !== 'visible' || !this.online || !SimpleAds.active || SimpleAds.isRewardVideoShowing) {
             this.clearTimers();
             this.recheckAt = 0;
-            if (this.attached && this.visible) await bounded('Banner hide', AdMob.hideBanner());
+            if (this.attached && this.visible) {
+                try {
+                    await bounded('Banner hide', AdMob.hideBanner());
+                } catch (error) {
+                    if (!this.missingView(error)) throw error;
+                    this.attached = this.loaded = false;
+                }
+            }
             this.visible = false; this.reserve(0); return;
         }
         if (!SimpleAds.initialized) return;
@@ -198,7 +235,15 @@ export class SimpleBannerController {
         }
         const resumed = !this.visible;
         if (resumed) {
-            await bounded('Banner resume', AdMob.resumeBanner());
+            try {
+                await bounded('Banner resume', AdMob.resumeBanner());
+            } catch (error) {
+                if (!this.missingView(error)) throw error;
+                this.attached = this.loaded = false;
+                this.clearTimers();
+                if (this.eligible()) void this.reconcile();
+                return;
+            }
             if (!this.attached) return;
             this.visible = this.verify = true;
             if (!this.eligible()) return;

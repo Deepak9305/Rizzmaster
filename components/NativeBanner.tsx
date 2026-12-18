@@ -97,12 +97,15 @@ const NativeBanner: React.FC<NativeBannerProps> = ({ adId, enabled, suspended, o
             document.documentElement.style.setProperty('--native-navigation-inset', `${placement.bottomInsetCss}px`);
             dpToCss = placement.dpToCss;
             applyBannerSize(placement.widthDp, placement.heightDp);
-            if (placement.viewportWidthDp < BANNER_WIDTH) {
+            // A compact 320dp request requires that much room. Adaptive
+            // banners use the actual native width, including narrower windows.
+            if (!placement.adaptive && placement.viewportWidthDp < BANNER_WIDTH) {
                 await controller?.setMode('hidden');
                 lastMeasurement = key;
                 return;
             }
-            controller ??= new NativeBannerController(adId, placement.margin, reserveSlot, required => consentObserver?.(required), moveNativeBanner, readNativeBannerVisible);
+            controller ??= new NativeBannerController(adId, placement.margin, reserveSlot, required => consentObserver?.(required),
+                moveNativeBanner, readNativeBannerVisible, applyBannerSize);
             await controller.setNetworkAvailable(online);
             if (cancelled || measurement !== version) return;
             await controller.setTopMargin(placement.margin, placement.widthDp, placement.heightDp, placement.adaptive);

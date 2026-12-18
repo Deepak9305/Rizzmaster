@@ -47,7 +47,18 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     const request = { revision: consentRevision };
     loading = request;
     recordAdEvent('interstitial.request');
-    loadTimer = setTimeout(() => settleLoad(request, undefined, 'timeout'), LOAD_TIMEOUT_MS);
+    loadTimer = setTimeout(() => {
+      if (loading !== request || stopped) return;
+      if (SimpleAds.state.interstitialLoadFencing) {
+        // The upgraded bridge rejects superseded native callbacks before they
+        // can overwrite the replacement cache.
+        settleLoad(request, undefined, 'timeout');
+      } else {
+        // Old APKs share one native cache by ad ID. Wait for the original load
+        // to settle rather than starting a second request that can race it.
+        recordAdEvent('interstitial.load-pending', 'legacy-bridge');
+      }
+    }, LOAD_TIMEOUT_MS);
     void AdMob.prepareInterstitial({ adId }).then(({ adUnitId }) => {
       settleLoad(request, adUnitId);
     }, error => settleLoad(request, undefined, error?.code));
@@ -152,9 +163,14 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   });
   // On Android the stock plugin emits this event from its paid callback.
   // It is useful for diagnosis, but is not a count of all SDK impressions.
-  void observe(AdMob.addListener(InterstitialAdPluginEvents.AdImpression, () => {
-    if (!stopped) recordAdEvent('interstitial.paid-event');
+  void observe(AdMob.addListener(InterstitialAdPluginEvents.AdImpression, info => {
+    if (!stopped) recordAdEvent('interstitial.paid-event', info?.networkName);
   })).catch(() => recordAdEvent('interstitial.paid-listener-failed'));
+  // The app's upgraded bridge forwards the actual SDK impression separately.
+  // Old APKs simply never emit this event.
+  void observe(AdMob.addListener('interstitialAdSdkImpression' as any, () => {
+    if (!stopped) recordAdEvent('interstitial.impression');
+  })).catch(() => {});
   const stopForeground = observeBannerForeground(active => {
     foreground = active;
     if (!active) interactiveSince = null;
@@ -199,7 +215,10 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
       // Start even when the bridge loses both the acknowledgement and show event.
       scheduleHostCheck();
       void AdMob.showInterstitial({ adId: adUnitId }).catch(error => {
-        if (!stopped && presentation === attempt && !attempt.shown) finish(true, error?.code);
+        if (!stopped && presentation === attempt && !attempt.shown) {
+          if (error?.code === 'AD_EXPIRED') recordAdEvent('interstitial.cache-expired', 'native');
+          finish(true, error?.code);
+        }
       });
     },
     stop() {

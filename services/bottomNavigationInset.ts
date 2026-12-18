@@ -1,10 +1,11 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { AdMob } from '@capacitor-community/admob';
 import { AdMobService } from './admobService';
 import { BANNER_HEIGHT, BANNER_WIDTH } from './nativeBannerService';
 
 // Keep the bridge name compatible with APKs which already expose bottom insets.
 const BottomNavigationInset = registerPlugin<{
-    getBannerGeometry(): Promise<{ density: number; webViewOffsetDp: number; bottomInsetDp: number; widthDp?: number; heightDp?: number; adaptive?: boolean; bannerVisible?: boolean }>;
+    getBannerGeometry(): Promise<{ density: number; webViewOffsetDp: number; bottomInsetDp: number; widthDp?: number; heightDp?: number; adaptive?: boolean; bannerVisible?: boolean; adaptiveBannerApis?: boolean }>;
     setBannerPosition(options: { margin: number }): Promise<{ updated: boolean }>;
 }>('BottomNavigationInset');
 
@@ -47,6 +48,20 @@ export const getBannerPlacement = async (anchor: HTMLElement) => {
                 adaptive = true;
                 widthDp = geometry.widthDp!;
                 heightDp = geometry.heightDp!;
+            }
+            // The newer plugin knows its safe-area-aware native container width.
+            // The geometry flag keeps hosted code compatible with old APKs.
+            if (geometry.adaptiveBannerApis) {
+                try {
+                    const size = await AdMobService.withNativeTimeout('Adaptive banner size', AdMob.getAdaptiveBannerSize(), 1500);
+                    if (size.width > 0 && size.height > 0) {
+                        adaptive = true;
+                        widthDp = size.width;
+                        heightDp = size.height;
+                    }
+                } catch {
+                    nativeGeometryVerified = false;
+                }
             }
         } catch {
             // Older APKs use CSS coordinates until their native bridge is updated.

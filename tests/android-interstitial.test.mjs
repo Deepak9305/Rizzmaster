@@ -62,7 +62,7 @@ test('the App only defers a due interstitial within the same response and cancel
   }
 });
 
-async function setup({ canPreload = () => true, recovery = false, stallShow = false } = {}) {
+async function setup({ canPreload = () => true, recovery = false, stallShow = false, fencing = false, showError } = {}) {
   let time = 1000, nextTimer = 0, foreground, readiness;
   let hostInteractive = false;
   let resolveLoad, rejectLoad;
@@ -80,7 +80,7 @@ async function setup({ canPreload = () => true, recovery = false, stallShow = fa
           calls.push(['load', adId]);
           return new Promise((resolve, reject) => { resolveLoad = resolve; rejectLoad = reject; });
         },
-        async showInterstitial({ adId }) { calls.push(['show', adId]); if (stallShow) await new Promise(() => {}); },
+        async showInterstitial({ adId }) { calls.push(['show', adId]); if (showError) throw showError; if (stallShow) await new Promise(() => {}); },
         async addListener(name, fn) {
           listeners.set(name, fn);
           return { remove: async () => listeners.delete(name) };
@@ -88,7 +88,7 @@ async function setup({ canPreload = () => true, recovery = false, stallShow = fa
       },
     },
     './admobService': { AdMobService: ads },
-    './simpleAds': { SimpleAds: { state: { presentationRecovery: recovery }, isAdHostInteractive: async () => hostInteractive } },
+    './simpleAds': { SimpleAds: { state: { presentationRecovery: recovery, interstitialLoadFencing: fencing }, isAdHostInteractive: async () => hostInteractive } },
     './bannerLifecycle': { observeBannerForeground: fn => { foreground = fn; fn(true); return () => {}; } },
     './adDiagnostics': { recordAdEvent: (name, code) => events.push([name, code]) },
   };
@@ -132,7 +132,7 @@ test('a lost bridge response can be recovered by the SDK load event without doub
 });
 
 test('a stalled preload retries once when eligible, ignoring stale results from the first load', async () => {
-  const s = await setup();
+  const s = await setup({ fencing: true });
   const late = s.currentLoad();
   await s.advance(90000); await s.advance(29999);
   assert.equal(s.calls.length, 1);
@@ -144,6 +144,32 @@ test('a stalled preload retries once when eligible, ignoring stale results from 
   await s.load();
   s.controller.onGenerationCompleted(() => {});
   assert.deepEqual(s.calls[2], ['show', 'sdk-id']);
+  s.controller.stop();
+});
+
+test('a legacy APK keeps an unresolved native load serialized after timeout', async () => {
+  const s = await setup();
+  await s.advance(90000);
+  await s.advance(30000);
+  s.controller.onGenerationCompleted(() => assert.fail('no loaded ad'));
+  assert.deepEqual(s.calls, [['load', 'production-id']]);
+  await s.load();
+  s.controller.onGenerationCompleted(() => {});
+  assert.deepEqual(s.calls[1], ['show', 'sdk-id']);
+  s.controller.stop();
+});
+
+test('native cache expiration preserves the due opportunity and prepares another ad', async () => {
+  const s = await setup({ showError: { code: 'AD_EXPIRED' } });
+  await s.load();
+  s.controller.onGenerationCompleted(() => assert.fail('expired ad cannot advance the schedule'));
+  await flush();
+  assert.deepEqual(s.calls.map(([kind]) => kind), ['load','show','load']);
+  assert.ok(s.events.some(([event, code]) => event === 'interstitial.cache-expired' && code === 'native'));
+  s.emit('paid', { networkName: 'adapter' });
+  assert.equal(s.events.some(([event]) => event === 'interstitial.impression'), false);
+  s.emit('interstitialAdSdkImpression');
+  assert.equal(s.events.filter(([event]) => event === 'interstitial.impression').length, 1);
   s.controller.stop();
 });
 

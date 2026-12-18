@@ -1,5 +1,69 @@
 # Android ad initialization and banner maintenance
 
+## December 2026 delivery upgrade
+
+Rollback point before this upgrade: `c8f5af7`. All four Capacitor platform/CLI
+packages are pinned at 8.7.1. The AdMob plugin is 8.5.1 with its WebView Native UI
+Engine pinned at 1.0.10 on npm and Maven. Google Mobile Ads is pinned in
+`android/variables.gradle` to 25.5.0, with the Meta adapter 6.22.1.0 (Meta SDK
+6.22.1), the pairing tested by Google. UMP stays at 4.0.0; Android min SDK 24.
+Google Ads 25.6.0 adds a process-restoration crash fix. A separate Gradle
+dependency check resolved 25.6.0 successfully with the current Meta adapter,
+but the tested release baseline remains 25.5.0 pending mediated device testing.
+
+The historical sections below describe earlier app versions. Current delivery:
+
+- Banners use the upgraded adaptive-size and displayed-size APIs when the
+  installed APK advertises support. The app-owned native slot mapper remains the
+  owner of final placement. Attachment, visible bounds and actual banner size
+  are checked after load and resume. Restore or reposition an existing view
+  before replacing a confirmed missing view. Load failures retry after 30 seconds
+  while eligible; successful refresh remains SDK-owned.
+- Interstitials preload at startup, show at the third successful generation and
+  every five generations after an actual show, and preload two generations ahead
+  of subsequent opportunities. A missed opportunity stays due. A stale load
+  cannot overwrite a newer native cache on upgraded APKs; older APKs serialize a
+  still-pending native load. Late terminal callbacks from a recovered
+  interstitial cannot finish a newer presentation. Cache lifetime remains 55 minutes and failed loads
+  retry after 30 seconds while eligible. A native expired ad does not advance
+  the schedule.
+- Rewarded ads keep the previous eligibility and five-credit earned claim
+  logic. The 8.5.1 native callback normally rejects immediately at dismissal;
+  the tracked patch leaves a viewing-specific promise open for up to 60 seconds
+  for a delayed mediated earned callback. Native fullscreen ownership can only
+  be recovered after a stable interactive host return. Early closure gives no
+  reward. Existing APKs continue using their supported bridge methods.
+- The version-specific AdMob patch provides native interstitial load fencing,
+  late-earned reward delivery, fullscreen lock recovery, and true SDK
+  fullscreen impression events. Native paid-event callbacks continue separately.
+  The separate Google Auth patch remains in use.
+- Local diagnostics distinguish requests, loads, interstitial opportunities,
+  show attempts, display failures, impressions, paid events, and earned rewards.
+  Compare the AdMob dashboard's actual impressions divided by matched requests
+  and impressions per active user by app version, format and source after
+  rollout. A loaded ad can remain unused if the user leaves before an eligible
+  opportunity. No show-rate uplift is assumed from a successful build alone.
+
+The JavaScript is hosted in the normal Android shell. Ship a rebuilt native
+app to deliver the upgraded plugin and SDKs. Hosted changes must remain compatible
+with the previously installed APKs. Use the bundled preview for local device
+testing with public Google test ad units; use Ad Inspector to verify configured
+mediation on test devices.
+
+On 2026-12-18 the isolated device probe reported both Google Mobile Ads and the
+Meta adapter ready. Google's test banner, interstitial, and rewarded ad each
+reported a true SDK impression. After the first interstitial closed, the next
+preload succeeded. The rewarded test delivered five local test credits once,
+returned successfully after dismissal, restored the banner, and loaded the
+next rewarded ad.
+The probe uses Google test units and does not establish Meta's production bid,
+fill, or show rates.
+
+References: [AdMob 8.5.1](https://github.com/capacitor-community/admob/releases/tag/v8.5.1),
+[Meta compatibility](https://developers.google.com/admob/android/mediation/meta),
+[reward callback order](https://developers.google.com/admob/android/rewarded),
+[Mobile Ads SDK releases](https://developers.google.com/admob/android/rel-notes).
+
 ## Simplified flow (local implementation, 2026-10-28)
 
 Rollback checkpoint: `5acd3e4`. The Android SDK versions remain Capacitor 8.5.2,

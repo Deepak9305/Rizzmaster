@@ -1053,6 +1053,7 @@ test('APKs without native repositioning recreate only when the measured position
 
 test('banner placement converts CSS pixels and accounts for native origins once', async () => {
   const { calculateBannerMargin, getBannerPlacement } = loadTs('../services/bottomNavigationInset.ts', {
+    '@capacitor-community/admob': { AdMob: {} },
     '@capacitor/core': {
       Capacitor: { getPlatform: () => 'android', isPluginAvailable: () => true },
       registerPlugin: () => ({ getBannerGeometry: async () => ({ density: 2.75, webViewOffsetDp: -24, bottomInsetDp: 48, widthDp: 392, heightDp: 61, adaptive: true }) }),
@@ -1076,6 +1077,7 @@ test('banner placement converts CSS pixels and accounts for native origins once'
 
 test('an older bridge falls back without negative offsets or preventing an ad request', async () => {
   const { getBannerPlacement, moveNativeBanner } = loadTs('../services/bottomNavigationInset.ts', {
+    '@capacitor-community/admob': { AdMob: {} },
     '@capacitor/core': {
       Capacitor: { getPlatform: () => 'android', isPluginAvailable: () => true },
       registerPlugin: () => ({ getBannerGeometry: async () => { throw new Error('Unimplemented'); }, setBannerPosition: async () => { throw new Error('Unimplemented'); } }),
@@ -1090,6 +1092,24 @@ test('an older bridge falls back without negative offsets or preventing an ad re
   assert.equal(placement.nativeGeometryVerified, false, 'A fallback must not become a permanent cached measurement');
   assert.equal(placement.adaptive, false, 'An older APK must keep its compatible compact layout');
   assert.equal(await moveNativeBanner(69), false);
+});
+
+test('upgraded bridge reserves the SDK safe-area-aware adaptive size', async () => {
+  let measures = 0;
+  const { getBannerPlacement } = loadTs('../services/bottomNavigationInset.ts', {
+    '@capacitor-community/admob': { AdMob: { getAdaptiveBannerSize: async () => { measures++; return { width: 358, height: 56 }; } } },
+    '@capacitor/core': {
+      Capacitor: { getPlatform: () => 'android', isPluginAvailable: () => true },
+      registerPlugin: () => ({ getBannerGeometry: async () => ({ density: 2.75, webViewOffsetDp: 0, bottomInsetDp: 24, widthDp: 392, heightDp: 61, adaptive: true, adaptiveBannerApis: true }) }),
+    },
+    './legacyAdmobService': { AdMobService: { withNativeTimeout: async (_label, promise) => promise } },
+    './legacyNativeBannerService': { BANNER_HEIGHT: 50, BANNER_WIDTH: 320 },
+  }, { window: { devicePixelRatio: 2.75, innerWidth: 392 } });
+  const placement = await getBannerPlacement({ getBoundingClientRect: () => ({ top: 69 }) });
+  assert.equal(measures, 1);
+  assert.equal(placement.widthDp, 358);
+  assert.equal(placement.heightDp, 56);
+  assert.equal(placement.nativeGeometryVerified, true);
 });
 
 test('adaptive banners reserve the measured height and keep keyboard and modal returns request-free', async t => {
@@ -1762,6 +1782,7 @@ test('a temporary initial positioning failure retains the pending banner and pau
 
 test('a positioning bridge timeout is not misreported as an unsupported APK', async () => {
   const { moveNativeBanner } = loadTs('../services/bottomNavigationInset.ts', {
+    '@capacitor-community/admob': { AdMob: {} },
     '@capacitor/core': {
       Capacitor: { getPlatform: () => 'android', isPluginAvailable: () => true },
       registerPlugin: () => ({ setBannerPosition: async () => { throw new Error('Banner position timed out'); } }),

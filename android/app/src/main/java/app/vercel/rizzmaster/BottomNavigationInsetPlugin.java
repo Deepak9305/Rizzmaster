@@ -1,6 +1,7 @@
 package app.vercel.rizzmaster;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
 import androidx.core.view.ViewCompat;
@@ -93,17 +94,24 @@ public class BottomNavigationInsetPlugin extends Plugin {
             result.put("density", density);
             // Capacitor owns safe areas. Map actual origins without assuming
             // that a particular Android version adds an extra status inset.
-            result.put("webViewOffsetDp", (webViewLocation[1] - parentLocation[1]) / density);
+            result.put("webViewOffsetDp", (webViewLocation[1] - parentLocation[1] - parent.getPaddingTop()) / density);
             result.put("bottomInsetDp", bottomPx / density);
             // Match the SDK's anchored adaptive size before the ad loads so
             // the web layout reserves its actual height without clipping.
             AdView adView = getBannerView(parent);
-            int widthDp = (int) (getContext().getResources().getDisplayMetrics().widthPixels / density);
+            int available = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+            int widthDp = (int) ((available > 0 ? available : getContext().getResources().getDisplayMetrics().widthPixels) / density);
             AdSize size = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(getContext(), widthDp);
             result.put("widthDp", size.getWidth());
             result.put("heightDp", size.getHeight());
             result.put("adaptive", true);
-            result.put("bannerVisible", adView != null && adView.isShown());
+            result.put("adaptiveBannerApis", true);
+            Rect visible = new Rect();
+            // isShown alone is true for some clipped or not-yet-laid-out views.
+            boolean fullyVisible = adView != null && adView.isAttachedToWindow() && adView.isShown()
+                && adView.getWidth() > 0 && adView.getHeight() > 0 && adView.getGlobalVisibleRect(visible)
+                && visible.width() >= adView.getWidth() && visible.height() >= adView.getHeight();
+            result.put("bannerVisible", fullyVisible);
             call.resolve(result);
         });
     }
@@ -130,9 +138,21 @@ public class BottomNavigationInsetPlugin extends Plugin {
                 // remain correctly centered until that UI is updated.
                 AdSize size = adView.getAdSize();
                 int adWidth = size == null ? parent.getWidth() : size.getWidthInPixels(getContext());
-                int sideMargin = Math.max(0, (parent.getWidth() - adWidth) / 2);
-                params.leftMargin = sideMargin;
-                params.rightMargin = sideMargin;
+                int[] parentScreen = new int[2];
+                parent.getLocationOnScreen(parentScreen);
+                Rect visible = new Rect();
+                parent.getWindowVisibleDisplayFrame(visible);
+                int contentLeft = parent.getPaddingLeft();
+                int contentRight = parent.getWidth() - parent.getPaddingRight();
+                int left = contentLeft;
+                int right = contentRight;
+                if (visible.width() > 0) {
+                    left = Math.max(left, visible.left - parentScreen[0]);
+                    right = Math.min(right, visible.right - parentScreen[0]);
+                }
+                int targetLeft = left + Math.max(0, (right - left - adWidth) / 2);
+                params.leftMargin = Math.max(0, targetLeft - contentLeft);
+                params.rightMargin = Math.max(0, contentRight - targetLeft - adWidth);
                 container.setLayoutParams(params);
                 // The measured DOM slot already includes safe-area padding.
                 // Override only the ad container's default inset adjustment;

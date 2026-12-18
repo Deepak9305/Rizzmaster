@@ -8,15 +8,18 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.initialization.AdapterStatus;
+import com.google.android.gms.ads.initialization.InitializationStatus;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
 
-/** App-owned startup only. Banners and rewards use the unchanged community plugin. */
+/** App-owned consent and SDK startup. Advertises supported native ad callbacks. */
 @CapacitorPlugin(name = "AdsStartup")
 public class AdsStartupPlugin extends Plugin {
     private boolean refreshing, refreshed, formOpen, sdkStarting, sdkReady;
     private String error;
+    private JSObject adapters = new JSObject();
 
     private ConsentInformation consent() {
         return UserMessagingPlatform.getConsentInformation(getContext());
@@ -30,11 +33,30 @@ public class AdsStartupPlugin extends Plugin {
         result.put("busy", refreshing || formOpen || sdkStarting);
         result.put("formOpen", formOpen);
         result.put("presentationRecovery", true);
+        result.put("interstitialLoadFencing", true);
+        result.put("fullscreenSdkImpressions", true);
+        result.put("rewardPresentationRecovery", true);
+        result.put("bannerSizing", true);
+        result.put("mediationAdapters", adapters);
         result.put("error", error);
         return result;
     }
 
     private void publish() { notifyListeners("stateChanged", state(), true); }
+
+    private void recordAdapters(InitializationStatus status) {
+        JSObject results = new JSObject();
+        if (status != null && status.getAdapterStatusMap() != null) {
+            status.getAdapterStatusMap().forEach((name, adapter) -> {
+                if (adapter == null) return;
+                JSObject info = new JSObject();
+                info.put("ready", adapter.getInitializationState() == AdapterStatus.State.READY);
+                info.put("latencyMs", adapter.getLatency());
+                results.put(name, info);
+            });
+        }
+        adapters = results;
+    }
 
     private void initializeIfPermitted() {
         if (!consent().canRequestAds() || sdkReady || sdkStarting) return;
@@ -49,6 +71,7 @@ public class AdsStartupPlugin extends Plugin {
                 }
                 current.runOnUiThread(() -> {
                     sdkStarting = false;
+                    recordAdapters(status);
                     sdkReady = true;
                     publish();
                 });

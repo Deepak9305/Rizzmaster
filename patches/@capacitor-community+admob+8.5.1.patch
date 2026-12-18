@@ -1,0 +1,306 @@
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/AdMob.java b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/AdMob.java
+index 8d6ae23..90494e2 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/AdMob.java
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/AdMob.java
+@@ -346,6 +346,11 @@ public class AdMob extends Plugin {
+         adRewardExecutor.showRewardVideoAd(call, this::notifyListeners);
+     }
+ 
++    @PluginMethod
++    public void recoverRewardPresentation(final PluginCall call) {
++        adRewardExecutor.recoverPresentation(call);
++    }
++
+     @PluginMethod
+     public void prepareRewardInterstitialAd(final PluginCall call) {
+         adRewardInterstitialExecutor.prepareRewardInterstitialAd(call, this::notifyListeners);
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/FullscreenPluginCallback.kt b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/FullscreenPluginCallback.kt
+index 6839110..e11baee 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/FullscreenPluginCallback.kt
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/FullscreenPluginCallback.kt
+@@ -21,6 +21,10 @@ class FullscreenPluginCallback(
+         notifyListenersFunction.accept(loadPluginObject.Showed, JSObject())
+     }
+ 
++    override fun onAdImpression() {
++        loadPluginObject.sdkImpression?.let { notifyListenersFunction.accept(it, JSObject()) }
++    }
++
+     override fun onAdFailedToShowFullScreenContent(adError: AdError) {
+         onCompleted?.run()
+         val adMobError = AdMobPluginError(adError)
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/RewardedAdShowCallback.java b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/RewardedAdShowCallback.java
+index 0a9bd57..885c76b 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/RewardedAdShowCallback.java
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/helpers/RewardedAdShowCallback.java
+@@ -1,5 +1,7 @@
+ package com.getcapacitor.community.admob.helpers;
+ 
++import android.os.Handler;
++import android.os.Looper;
+ import com.getcapacitor.JSObject;
+ import com.getcapacitor.PluginCall;
+ import com.getcapacitor.community.admob.models.AdMobPluginError;
+@@ -19,6 +21,8 @@ public final class RewardedAdShowCallback extends FullScreenContentCallback impl
+     private final BiConsumer<String, JSObject> notifyListeners;
+     private final Runnable onCompleted;
+     private boolean completed;
++    private final Handler handler = new Handler(Looper.getMainLooper());
++    private final Runnable cancelUnearned = () -> reject("Rewarded ad dismissed before earning a reward.", "REWARDED_AD_CANCELLED");
+ 
+     public RewardedAdShowCallback(
+         PluginCall call,
+@@ -36,7 +40,10 @@ public final class RewardedAdShowCallback extends FullScreenContentCallback impl
+ 
+     @Override
+     public void onUserEarnedReward(RewardItem item) {
+-        if (completed || pendingCall == null) return;
++        // Mediated adapters can deliver the earned callback after dismissal.
++        // The show call belongs to this viewing even if another ad is opened later.
++        if (pendingCall == null) return;
++        handler.removeCallbacks(cancelUnearned);
+         PluginCall call = pendingCall;
+         pendingCall = null;
+         JSObject reward = new JSObject().put("type", item.getType()).put("amount", item.getAmount());
+@@ -54,10 +61,17 @@ public final class RewardedAdShowCallback extends FullScreenContentCallback impl
+         if (!completed) notifyListeners.accept(events.getShowed(), new JSObject());
+     }
+ 
++    @Override
++    public void onAdImpression() {
++        if (events.getSdkImpression() != null) notifyListeners.accept(events.getSdkImpression(), new JSObject());
++    }
++
+     @Override
+     public void onAdDismissedFullScreenContent() {
+         if (!complete()) return;
+-        reject("Rewarded ad dismissed before earning a reward.", "REWARDED_AD_CANCELLED");
++        // Release the fullscreen lock immediately; keep only this call's reward
++        // callback alive for a bounded grace period. No reward on cancellation.
++        if (pendingCall != null) handler.postDelayed(cancelUnearned, 60_000);
+         notifyListeners.accept(events.getDismissed(), new JSObject());
+     }
+ 
+@@ -83,6 +97,7 @@ public final class RewardedAdShowCallback extends FullScreenContentCallback impl
+     }
+ 
+     private void reject(String message, String code) {
++        handler.removeCallbacks(cancelUnearned);
+         PluginCall call = pendingCall;
+         pendingCall = null;
+         if (call != null) call.reject(message, code);
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/AdInterstitialExecutor.java b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/AdInterstitialExecutor.java
+index 6d2cb1a..ddf5a50 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/AdInterstitialExecutor.java
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/AdInterstitialExecutor.java
+@@ -23,6 +23,8 @@ public class AdInterstitialExecutor extends Executor {
+     public static final Map<String, InterstitialAd> preparedAds = new LinkedHashMap<>();
+     public static String lastPreparedAdId;
+     public static final Map<String, AdExpiration> preparedAdExpirations = new LinkedHashMap<>();
++    private static final Map<String, Object> pendingLoads = new LinkedHashMap<>();
++    private static Object activePresentation;
+ 
+     InterstitialAdCallbackAndListeners adCallbackAndListeners;
+ 
+@@ -43,14 +45,21 @@ public class AdInterstitialExecutor extends Executor {
+ 
+         try {
+             activitySupplier.get().runOnUiThread(() -> {
+-                final AdRequest adRequest = RequestHelper.createRequest(adOptions);
+-                final String id = AdViewIdHelper.getFinalAdId(adOptions, adRequest, logTag, contextSupplier.get());
+-                InterstitialAd.load(
+-                    activitySupplier.get(),
+-                    id,
+-                    adRequest,
+-                    adCallbackAndListeners.getInterstitialAdLoadCallback(call, notifyListenersFunction)
+-                );
++                try {
++                    final AdRequest adRequest = RequestHelper.createRequest(adOptions);
++                    final String id = AdViewIdHelper.getFinalAdId(adOptions, adRequest, logTag, contextSupplier.get());
++                    final Object request = new Object();
++                    pendingLoads.put(id, request);
++                    InterstitialAd.load(
++                        activitySupplier.get(),
++                        id,
++                        adRequest,
++                        adCallbackAndListeners.getInterstitialAdLoadCallback(call, notifyListenersFunction,
++                            () -> pendingLoads.remove(id, request))
++                    );
++                } catch (Exception ex) {
++                    call.reject(ex.getLocalizedMessage(), ex);
++                }
+             });
+         } catch (Exception ex) {
+             call.reject(ex.getLocalizedMessage(), ex);
+@@ -73,6 +82,7 @@ public class AdInterstitialExecutor extends Executor {
+ 
+         final InterstitialAd adToShow = ad;
+         activitySupplier.get().runOnUiThread(() -> {
++            final Object presentation = new Object();
+             try {
+                 if (expiration != null && expiration.isExpired()) {
+                     removePreparedAd(adId, adToShow);
+@@ -84,14 +94,31 @@ public class AdInterstitialExecutor extends Executor {
+                     );
+                     return;
+                 }
++                activePresentation = presentation;
++                // If JS recovered a missing dismissal and later showed a
++                // different ad, a delayed callback must not finish that ad.
++                // Real SDK impression callbacks remain valid aggregate events.
++                BiConsumer<String, JSObject> currentEvents = (event, data) -> {
++                    if (event.equals(InterstitialAdPluginPluginEvent.INSTANCE.getSdkImpression())) {
++                        notifyListenersFunction.accept(event, data);
++                        return;
++                    }
++                    if (activePresentation != presentation) return;
++                    if (event.equals(InterstitialAdPluginPluginEvent.INSTANCE.getDismissed()) ||
++                        event.equals(InterstitialAdPluginPluginEvent.INSTANCE.getFailedToShow())) {
++                        activePresentation = null;
++                    }
++                    notifyListenersFunction.accept(event, data);
++                };
+                 adToShow.setFullScreenContentCallback(
+-                    new FullscreenPluginCallback(InterstitialAdPluginPluginEvent.INSTANCE, notifyListenersFunction, () -> {
++                    new FullscreenPluginCallback(InterstitialAdPluginPluginEvent.INSTANCE, currentEvents, () -> {
+                         removePreparedAd(adId, adToShow);
+                     })
+                 );
+                 adToShow.show(activitySupplier.get());
+                 call.resolve();
+             } catch (Exception ex) {
++                if (activePresentation == presentation) activePresentation = null;
+                 call.reject(ex.getLocalizedMessage(), ex);
+             }
+         });
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdCallbackAndListeners.kt b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdCallbackAndListeners.kt
+index 482790d..6b38da3 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdCallbackAndListeners.kt
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdCallbackAndListeners.kt
+@@ -10,14 +10,20 @@ import com.google.android.gms.ads.LoadAdError
+ import com.google.android.gms.ads.interstitial.InterstitialAd
+ import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+ import com.google.android.gms.common.util.BiConsumer
++import java.util.function.BooleanSupplier
+ 
+ object InterstitialAdCallbackAndListeners {
+ 
+     fun getInterstitialAdLoadCallback(call: PluginCall,
+                                       notifyListenersFunction: BiConsumer<String, JSObject>,
++                                      claimCurrentLoad: BooleanSupplier,
+     ): InterstitialAdLoadCallback {
+         return object : InterstitialAdLoadCallback() {
+             override fun onAdLoaded(ad: InterstitialAd) {
++                if (!claimCurrentLoad.asBoolean) {
++                    call.reject("Interstitial load was superseded", "AD_LOAD_SUPERSEDED")
++                    return
++                }
+                 val immersiveMode = call.getBoolean("immersiveMode")
+                 ad.fullScreenContentCallback = FullscreenPluginCallback(InterstitialAdPluginPluginEvent, notifyListenersFunction)
+                 ad.setImmersiveMode(immersiveMode ?: false)
+@@ -42,6 +48,10 @@ object InterstitialAdCallbackAndListeners {
+             }
+ 
+             override fun onAdFailedToLoad(adError: LoadAdError) {
++                if (!claimCurrentLoad.asBoolean) {
++                    call.reject("Interstitial load was superseded", "AD_LOAD_SUPERSEDED")
++                    return
++                }
+                 val adMobError = AdMobPluginError(adError)
+ 
+                 notifyListenersFunction.accept(InterstitialAdPluginPluginEvent.FailedToLoad, adMobError)
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdPluginPluginEvent.kt b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdPluginPluginEvent.kt
+index 1189a4c..aefea0f 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdPluginPluginEvent.kt
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/interstitial/InterstitialAdPluginPluginEvent.kt
+@@ -9,4 +9,5 @@ object InterstitialAdPluginPluginEvent: LoadPluginEventNames {
+     override val FailedToShow = "interstitialAdFailedToShow"
+     override val Dismissed = "interstitialAdDismissed"
+     const val AdImpression = "interstitialAdImpression"
++    override val sdkImpression = "interstitialAdSdkImpression"
+ }
+\ No newline at end of file
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/models/LoadPluginEventNames.kt b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/models/LoadPluginEventNames.kt
+index 07c46a0..b9f77a7 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/models/LoadPluginEventNames.kt
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/models/LoadPluginEventNames.kt
+@@ -2,6 +2,7 @@ package com.getcapacitor.community.admob.models
+ 
+ interface LoadPluginEventNames {
+     val adClicked: String? get() = null
++    val sdkImpression: String? get() = null
+     val Showed: String
+     val FailedToShow: String
+     val Dismissed: String
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/AdRewardExecutor.java b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/AdRewardExecutor.java
+index 98c5bf8..2e66516 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/AdRewardExecutor.java
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/AdRewardExecutor.java
+@@ -3,6 +3,8 @@ package com.getcapacitor.community.admob.rewarded;
+ import android.app.Activity;
+ import android.content.Context;
+ import androidx.core.util.Supplier;
++import androidx.lifecycle.Lifecycle;
++import androidx.lifecycle.LifecycleOwner;
+ import com.getcapacitor.JSObject;
+ import com.getcapacitor.PluginCall;
+ import com.getcapacitor.PluginMethod;
+@@ -23,6 +25,7 @@ public class AdRewardExecutor extends Executor {
+     public static final Map<String, RewardedAd> preparedAds = new LinkedHashMap<>();
+     public static String lastPreparedAdId;
+     private boolean showing;
++    private RewardedAdShowCallback activeShow;
+ 
+     public AdRewardExecutor(
+         Supplier<Context> contextSupplier,
+@@ -85,6 +88,7 @@ public class AdRewardExecutor extends Executor {
+                     notifyListenersFunction,
+                     () -> {
+                         showing = false;
++                        activeShow = null;
+                         preparedAds.remove(adId, ad);
+                         if (!preparedAds.containsKey(lastPreparedAdId)) {
+                             lastPreparedAdId = null;
+@@ -92,6 +96,7 @@ public class AdRewardExecutor extends Executor {
+                         }
+                     }
+                 );
++                activeShow = callback;
+                 try {
+                     ad.setFullScreenContentCallback(callback);
+                     ad.show(activitySupplier.get(), callback);
+@@ -103,4 +108,24 @@ public class AdRewardExecutor extends Executor {
+             call.reject(ex.getLocalizedMessage(), ex);
+         }
+     }
++
++    public void recoverPresentation(final PluginCall call) {
++        Activity activity = activitySupplier.get();
++        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
++            call.reject("Reward host unavailable");
++            return;
++        }
++        activity.runOnUiThread(() -> {
++            boolean resumed = activity instanceof LifecycleOwner &&
++                ((LifecycleOwner) activity).getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED);
++            if (!resumed || !activity.hasWindowFocus()) {
++                call.reject("Reward host is not interactive");
++                return;
++            }
++            // JavaScript calls this only after observing a stable host return.
++            // Completing the original callback preserves its late-reward promise.
++            if (activeShow != null) activeShow.onAdDismissedFullScreenContent();
++            call.resolve();
++        });
++    }
+ }
+diff --git a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/RewardAdPluginEvents.kt b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/RewardAdPluginEvents.kt
+index 8743c3d..6fa6368 100644
+--- a/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/RewardAdPluginEvents.kt
++++ b/node_modules/@capacitor-community/admob/android/src/main/java/com/getcapacitor/community/admob/rewarded/RewardAdPluginEvents.kt
+@@ -11,4 +11,5 @@ object RewardAdPluginEvents: LoadPluginEventNames {
+     override val FailedToShow = "onRewardedVideoAdFailedToShow"
+     override val Dismissed = "onRewardedVideoAdDismissed"
+     const val AdImpression = "onRewardedVideoAdImpression"
++    override val sdkImpression = "onRewardedVideoAdSdkImpression"
+ }

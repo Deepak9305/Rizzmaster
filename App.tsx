@@ -770,6 +770,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       const cancel = () => {
         if (deferredInterstitial.current?.opportunity !== opportunity) return;
         deferredInterstitial.current = null;
+        recordAdEvent('interstitial.opportunity');
         recordAdEvent('interstitial.skipped', 'ui-busy');
         interstitialRef.current?.onGenerationCompleted();
         clear();
@@ -785,7 +786,14 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     deferredInterstitial.current = null;
     clear();
     const canShow = due && !blocked && !busy && remaining > 0;
-    if (due && !canShow) recordAdEvent('interstitial.skipped', editing ? 'input-focused' : 'ui-busy');
+    if (due) {
+      recordAdEvent('interstitial.opportunity');
+      if (!canShow) {
+        const reason = document.hidden ? 'background' : editing ? 'input-focused' :
+          rewardedAdInProgressRef.current ? 'reward-active' : isPrivacyFormOpen ? 'privacy-form' : 'ui-busy';
+        recordAdEvent('interstitial.skipped', reason);
+      }
+    }
     interstitialRef.current?.onGenerationCompleted(canShow ? () => recordAndroidInterstitialShown(identity, current) : undefined);
   }, [completedAndroidGeneration, currentView, interstitialIdentity, interstitialUiBusy, isPrivacyFormOpen, loading]);
 

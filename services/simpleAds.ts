@@ -4,7 +4,20 @@ import { observeBannerForeground } from './bannerLifecycle';
 import { getAdDeliveryDiagnostics, recordAdEvent } from './adDiagnostics';
 
 export const usesSimpleAds = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('AdsStartup');
-export type AdsState = { canRequestAds: boolean; sdkReady: boolean; privacyOptionsRequired: boolean; busy: boolean; formOpen: boolean; presentationRecovery?: boolean; error?: string };
+export type AdsState = {
+    canRequestAds: boolean;
+    sdkReady: boolean;
+    privacyOptionsRequired: boolean;
+    busy: boolean;
+    formOpen: boolean;
+    presentationRecovery?: boolean;
+    interstitialLoadFencing?: boolean;
+    fullscreenSdkImpressions?: boolean;
+    rewardPresentationRecovery?: boolean;
+    bannerSizing?: boolean;
+    mediationAdapters?: Record<string, { ready: boolean; latencyMs: number }>;
+    error?: string;
+};
 export type RewardResult = { earned: boolean; reason?: 'busy' | 'offline' | 'not-ready' | 'cancelled' | 'load-failed' | 'retry-wait' | 'load-pending' | 'show-failed' | 'show-pending' | 'closed-without-reward'; retryAfterSeconds?: number };
 export const rewardFailureMessage = (result: RewardResult): string => {
     switch (result.reason) {
@@ -61,7 +74,11 @@ export const SimpleAds = {
     isPrivacyOptionsRequired() { return this.state.privacyOptionsRequired; },
     subscribeReadiness(callback: () => void) { this.listeners.add(callback); return () => { this.listeners.delete(callback); }; },
     notify() { for (const callback of this.listeners) { try { callback(); } catch (e) { console.warn('[Ads] Observer failed', e); } } },
-    getDeliveryDiagnostics() { return { ...getAdDeliveryDiagnostics(), ...this.state, foreground: this.active, online: this.online, rewardPreparing: this.rewardVideoPreparing, rewardShowing: this.isRewardVideoShowing, rewardImpressions: 'unavailable: stock plugin exposes paid events only' }; },
+    getDeliveryDiagnostics() {
+        return { ...getAdDeliveryDiagnostics(), ...this.state, foreground: this.active, online: this.online,
+            rewardPreparing: this.rewardVideoPreparing, rewardShowing: this.isRewardVideoShowing,
+            rewardImpressions: this.state.fullscreenSdkImpressions ? 'available: SDK callback' : 'unavailable: stock plugin exposes paid events only' };
+    },
     apply(state: AdsState) {
         if ((this.state.canRequestAds && !state.canRequestAds) || (!this.state.formOpen && state.formOpen)) this.invalidateRewardVideo(false);
         this.state = state;
@@ -76,6 +93,16 @@ export const SimpleAds = {
         this.online = initialOnline;
         let stopped = false;
         let listener: PluginListenerHandle | null = null;
+        const diagnosticsListeners: PluginListenerHandle[] = [];
+        const observeAdEvent = (event: string | undefined, callback: (info: any) => void) => {
+            if (!event) return;
+            void AdMob.addListener(event as any, callback).then(handle => {
+                if (stopped) void handle.remove();
+                else diagnosticsListeners.push(handle);
+            }).catch(() => {});
+        };
+        observeAdEvent('onRewardedVideoAdSdkImpression', () => recordAdEvent('reward.impression'));
+        observeAdEvent(RewardAdPluginEvents.AdImpression, info => recordAdEvent('reward.paid-event', info?.networkName));
         let revision = 0;
         const registration = Startup.addListener('stateChanged', state => { if (!stopped) { revision++; this.apply(state); } });
         void registration.then(handle => { if (stopped) void handle.remove(); else listener = handle; }).catch(e => console.warn('[Ads] State listener failed', e));
@@ -85,7 +112,12 @@ export const SimpleAds = {
             this.notify();
             if (active) void this.tick(); else this.clearTimer();
         });
-        this.runtimeStop = () => { stopped = true; stopForeground(); this.clearTimer(); if (listener) void listener.remove().catch(() => {}); this.active = false; };
+        this.runtimeStop = () => {
+            stopped = true; stopForeground(); this.clearTimer();
+            if (listener) void listener.remove().catch(() => {});
+            for (const handle of diagnosticsListeners) void handle.remove().catch(() => {});
+            this.active = false;
+        };
         const stateRevision = revision;
         void bounded('Ads state', Startup.getState()).then(state => { if (!stopped && revision === stateRevision) this.apply(state); }).catch(() => {});
         return {
@@ -210,6 +242,7 @@ export const SimpleAds = {
         this.notify();
         const handles: PluginListenerHandle[] = [];
         let issued = false, earned = false, ended = false, uiResolved = false, dismissed = false;
+        let openingExpired = false;
         const canCheckReturn = this.state.presentationRecovery === true;
         let checkingReturn = false, returnedAt: number | null = null;
         let timer: ReturnType<typeof setTimeout> | null = null;
@@ -250,11 +283,18 @@ export const SimpleAds = {
             try {
                 const hostInteractive = await this.isAdHostInteractive();
                 if (ended) return;
-                if (hostInteractive && this.rewardVideoDisplayStarted) {
+                if (hostInteractive && (this.rewardVideoDisplayStarted || dismissed || openingExpired)) {
                     if (returnedAt === null) { returnedAt = Date.now(); onChecking?.(); }
                     if (Date.now() - returnedAt >= 5000) {
+                        // The upgraded native executor owns a fullscreen lock too.
+                        // Release it only after a stable, still-interactive host return.
+                        if (!dismissed && this.state.rewardPresentationRecovery) {
+                            const bridge = AdMob as unknown as { recoverRewardPresentation(): Promise<void> };
+                            await bounded('Reward presentation recovery', bridge.recoverRewardPresentation(), 2500);
+                            if (ended || !this.active) return;
+                        }
                         recordAdEvent(dismissed ? 'reward.returned' : 'reward.recovered-missing-dismissal');
-                        finish(); return;
+                        finish(this.rewardVideoDisplayStarted || dismissed ? 'closed-without-reward' : 'show-failed'); return;
                     }
                 } else {
                     // A pod transition can briefly resume the host. Require a stable
@@ -296,6 +336,7 @@ export const SimpleAds = {
             await add(RewardAdPluginEvents.Dismissed, () => {
                 if (!issued || ended) return;
                 dismissed = true;
+                if (timer) { clearTimeout(timer); timer = null; }
                 recordAdEvent('reward.dismissed');
                 onChecking?.();
                 if (canCheckReturn) void checkReturn(); else fallbackDismissal();
@@ -307,9 +348,25 @@ export const SimpleAds = {
             timer = setTimeout(() => {
                 // A native show cannot be cancelled through stock plugin APIs. Release
                 // the UI wait, but retain ownership until a terminal native callback.
+                openingExpired = true;
                 recordAdEvent('reward.show-timeout'); deliver('show-pending');
+                void checkReturn();
             }, 40000);
-            void AdMob.showRewardVideoAd({ adId }).then(reward, error => { recordAdEvent('reward.show-failed', error?.code); finish('show-failed'); });
+            void AdMob.showRewardVideoAd({ adId }).then(reward, error => {
+                if (ended) return;
+                if (error?.code === 'REWARDED_AD_CANCELLED') {
+                    // The new bridge can reject after dispatching dismissal.
+                    // It is not a presentation failure and does not release the
+                    // lock while native fullscreen content might still be open.
+                    dismissed = true;
+                    recordAdEvent('reward.closed-without-reward');
+                    if (timer) { clearTimeout(timer); timer = null; }
+                    if (canCheckReturn) void checkReturn(); else fallbackDismissal();
+                    return;
+                }
+                recordAdEvent('reward.show-failed', error?.code);
+                finish('show-failed');
+            });
         } catch (e) { console.warn('[Ads] Reward unavailable', e); finish('show-failed'); }
         return result;
     },

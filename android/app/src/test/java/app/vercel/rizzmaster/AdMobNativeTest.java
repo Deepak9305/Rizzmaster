@@ -8,6 +8,15 @@ import androidx.lifecycle.Lifecycle;
 import android.content.Context;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
+import com.getcapacitor.community.admob.helpers.RewardedAdShowCallback;
+import com.getcapacitor.community.admob.interstitial.AdInterstitialExecutor;
+import com.getcapacitor.community.admob.interstitial.InterstitialAdCallbackAndListeners;
+import com.getcapacitor.community.admob.interstitial.InterstitialAdPluginPluginEvent;
+import com.getcapacitor.community.admob.rewarded.RewardAdPluginEvents;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.rewarded.RewardItem;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.initialization.OnInitializationCompleteListener;
 import com.google.android.gms.ads.initialization.InitializationStatus;
@@ -19,6 +28,92 @@ import org.junit.Test;
 import org.mockito.MockedStatic;
 
 public class AdMobNativeTest {
+    @Test public void lateMediatedRewardResolvesOnlyTheOriginalShowCall() {
+        PluginCall original = mock(PluginCall.class);
+        PluginCall next = mock(PluginCall.class);
+        List<String> events = new ArrayList<>();
+        Runnable closed = mock(Runnable.class);
+        RewardedAdShowCallback first = new RewardedAdShowCallback(original, RewardAdPluginEvents.INSTANCE,
+            RewardAdPluginEvents.Rewarded, (event, value) -> events.add(event), closed);
+        first.onAdImpression();
+        first.onAdDismissedFullScreenContent();
+        verify(closed, times(1)).run();
+        RewardedAdShowCallback second = new RewardedAdShowCallback(next, RewardAdPluginEvents.INSTANCE,
+            RewardAdPluginEvents.Rewarded, (event, value) -> events.add(event), () -> {});
+        RewardItem reward = mock(RewardItem.class);
+        when(reward.getAmount()).thenReturn(5);
+        when(reward.getType()).thenReturn("credits");
+        first.onUserEarnedReward(reward);
+        first.onUserEarnedReward(reward);
+        verify(original, times(1)).resolve(any(JSObject.class));
+        verify(next, never()).resolve(any(JSObject.class));
+        assertTrue(events.contains("onRewardedVideoAdSdkImpression"));
+        assertEquals(1, java.util.Collections.frequency(events, RewardAdPluginEvents.Rewarded));
+        second.onAdFailedToShowFullScreenContent(new AdError(1, "test failure", "test"));
+        second.onUserEarnedReward(reward);
+        verify(next, never()).resolve(any(JSObject.class));
+    }
+
+    @Test public void supersededInterstitialLoadCannotOverwriteCurrentNativeCache() {
+        final String id = "test-ad-unit";
+        InterstitialAd current = mock(InterstitialAd.class);
+        InterstitialAd stale = mock(InterstitialAd.class);
+        when(current.getAdUnitId()).thenReturn(id);
+        when(stale.getAdUnitId()).thenReturn(id);
+        PluginCall accepted = mock(PluginCall.class);
+        PluginCall rejected = mock(PluginCall.class);
+        List<String> events = new ArrayList<>();
+        try {
+            InterstitialAdCallbackAndListeners.INSTANCE.getInterstitialAdLoadCallback(accepted,
+                (event, value) -> events.add(event), () -> true).onAdLoaded(current);
+            InterstitialAdCallbackAndListeners.INSTANCE.getInterstitialAdLoadCallback(rejected,
+                (event, value) -> events.add(event), () -> false).onAdLoaded(stale);
+            assertSame(current, AdInterstitialExecutor.preparedAds.get(id));
+            verify(accepted).resolve(any(JSObject.class));
+            verify(rejected).reject("Interstitial load was superseded", "AD_LOAD_SUPERSEDED");
+            assertEquals(1, java.util.Collections.frequency(events, InterstitialAdPluginPluginEvent.Loaded));
+        } finally {
+            AdInterstitialExecutor.preparedAds.remove(id);
+            AdInterstitialExecutor.preparedAdExpirations.remove(id);
+            AdInterstitialExecutor.lastPreparedAdId = null;
+        }
+    }
+
+    @Test public void lateInterstitialDismissalCannotFinishTheNextPresentation() {
+        final String id = "test-interstitial-presentations";
+        AppCompatActivity activity = mock(AppCompatActivity.class);
+        doAnswer(i -> { i.getArgument(0, Runnable.class).run(); return null; }).when(activity).runOnUiThread(any());
+        InterstitialAd old = mock(InterstitialAd.class);
+        InterstitialAd next = mock(InterstitialAd.class);
+        List<String> events = new ArrayList<>();
+        AdInterstitialExecutor executor = new AdInterstitialExecutor(() -> activity, () -> activity,
+            (event, value) -> events.add(event), "test", InterstitialAdCallbackAndListeners.INSTANCE);
+        PluginCall firstCall = mock(PluginCall.class);
+        PluginCall nextCall = mock(PluginCall.class);
+        when(firstCall.getString("adId")).thenReturn(id);
+        when(nextCall.getString("adId")).thenReturn(id);
+        try {
+            AdInterstitialExecutor.preparedAds.put(id, old);
+            executor.showInterstitial(firstCall, (event, value) -> events.add(event));
+            org.mockito.ArgumentCaptor<FullScreenContentCallback> oldCb = org.mockito.ArgumentCaptor.forClass(FullScreenContentCallback.class);
+            verify(old).setFullScreenContentCallback(oldCb.capture());
+            AdInterstitialExecutor.preparedAds.put(id, next);
+            executor.showInterstitial(nextCall, (event, value) -> events.add(event));
+            org.mockito.ArgumentCaptor<FullScreenContentCallback> nextCb = org.mockito.ArgumentCaptor.forClass(FullScreenContentCallback.class);
+            verify(next).setFullScreenContentCallback(nextCb.capture());
+            oldCb.getValue().onAdDismissedFullScreenContent();
+            assertFalse(events.contains(InterstitialAdPluginPluginEvent.INSTANCE.getDismissed()));
+            assertSame(next, AdInterstitialExecutor.preparedAds.get(id));
+            nextCb.getValue().onAdShowedFullScreenContent();
+            nextCb.getValue().onAdDismissedFullScreenContent();
+            assertEquals(1, java.util.Collections.frequency(events, InterstitialAdPluginPluginEvent.INSTANCE.getDismissed()));
+        } finally {
+            AdInterstitialExecutor.preparedAds.remove(id);
+            AdInterstitialExecutor.preparedAdExpirations.remove(id);
+            AdInterstitialExecutor.lastPreparedAdId = null;
+        }
+    }
+
     @Test public void presentationRequiresResumedHostAndNativeWindowFocus() throws Exception {
         AppCompatActivity activity = mock(AppCompatActivity.class);
         Lifecycle lifecycle = mock(Lifecycle.class);

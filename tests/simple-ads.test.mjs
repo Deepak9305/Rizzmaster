@@ -33,7 +33,7 @@ function setup() {
   const imports = {
     '@capacitor/core': { Capacitor: { isNativePlatform: () => true, isPluginAvailable: () => true }, registerPlugin: () => startup },
     '@capacitor-community/admob': { AdMob: plugin, RewardAdPluginEvents: { Showed: 'showed', Rewarded: 'earned', Dismissed: 'closed', FailedToShow: 'show-error' },
-      BannerAdPluginEvents: { Loaded: 'banner-loaded', FailedToLoad: 'banner-error', AdImpression: 'banner-impression' }, BannerAdSize: { BANNER: 'small', ADAPTIVE_BANNER: 'adaptive' }, BannerAdPosition: { TOP_CENTER: 'top' } },
+      BannerAdPluginEvents: { Loaded: 'banner-loaded', FailedToLoad: 'banner-error', AdImpression: 'banner-impression', SizeChanged: 'banner-size' }, BannerAdSize: { BANNER: 'small', ADAPTIVE_BANNER: 'adaptive' }, BannerAdPosition: { TOP_CENTER: 'top' } },
     './bannerLifecycle': { observeBannerForeground: fn => { foreground = fn; fn(true); return () => {}; } },
     './adDiagnostics': { recordAdEvent: name => counters.push(name), getAdDeliveryDiagnostics: () => ({}) },
   };
@@ -47,8 +47,8 @@ function setup() {
       for (const [id, timer] of [...timers]) if (timer.at <= time) { timers.delete(id); timer.fn(); }
       await flush();
     },
-    banner: (move = async () => true, visible) => { const { SimpleBannerController } = load('../services/simpleBanner.ts', { ...imports, './simpleAds': { SimpleAds: ads, bounded: ads.withNativeTimeout } }, clock);
-      return new SimpleBannerController('banner', 60, () => {}, () => {}, move, visible); },
+    banner: (move = async () => true, visible, onSize) => { const { SimpleBannerController } = load('../services/simpleBanner.ts', { ...imports, './simpleAds': { SimpleAds: ads, bounded: ads.withNativeTimeout } }, clock);
+      return new SimpleBannerController('banner', 60, () => {}, () => {}, move, visible, onSize); },
   };
 }
 
@@ -166,6 +166,53 @@ test('late native completion survives dismissal cleanup and awards the original 
   s.earn(); await flush(); assert.equal(credits, 5);
   s.earn(); await flush(); assert.equal(credits, 5); s.runtime.stop();
 });
+test('new native cancellation is an unearned close and cannot release a visible ad', async () => {
+  const s = setup(); await flush(); let rejectShow, earned = 0, interactive = false;
+  s.stateEvent({ ...s.state, presentationRecovery: true });
+  s.startup.getPresentationState = async () => ({ hostInteractive: interactive });
+  s.plugin.showRewardVideoAd = () => {
+    s.events.get('showed')();
+    return new Promise((_, reject) => { rejectShow = reject; });
+  };
+  const show = s.ads.watchRewardVideo('reward', undefined, undefined, () => earned++); await flush();
+  rejectShow({ code: 'REWARDED_AD_CANCELLED' }); await flush();
+  await s.advance(10000);
+  assert.equal(s.ads.isRewardVideoShowing, true);
+  interactive = true;
+  await s.advance(1000); await s.advance(5000);
+  assert.equal((await show).reason, 'closed-without-reward');
+  assert.equal(earned, 0); assert.equal(s.ads.isRewardVideoShowing, false);
+  assert.ok(!s.counters.includes('reward.show-failed'));
+  s.runtime.stop();
+});
+test('dismissal without a show callback still releases the reward lock after native return', async () => {
+  const s = setup(); await flush(); let interactive = false;
+  s.stateEvent({ ...s.state, presentationRecovery: true });
+  s.startup.getPresentationState = async () => ({ hostInteractive: interactive });
+  s.plugin.showRewardVideoAd = () => new Promise(() => {});
+  const show = s.ads.watchRewardVideo('reward'); await flush();
+  s.events.get('closed')(); await flush();
+  interactive = true;
+  await s.advance(1000); await s.advance(5000);
+  assert.equal((await show).reason, 'closed-without-reward');
+  assert.equal(s.ads.isRewardVideoShowing, false);
+  s.runtime.stop();
+});
+test('native return recovery releases both locks after a missing dismissal', async () => {
+  const s = setup(); await flush(); let interactive = false, recoveries = 0;
+  s.stateEvent({ ...s.state, presentationRecovery: true, rewardPresentationRecovery: true, fullscreenSdkImpressions: true });
+  s.startup.getPresentationState = async () => ({ hostInteractive: interactive });
+  s.plugin.recoverRewardPresentation = async () => { recoveries++; s.events.get('closed')(); };
+  const show = s.ads.watchRewardVideo('reward'); await flush();
+  s.events.get('onRewardedVideoAdSdkImpression')();
+  assert.ok(s.counters.includes('reward.impression'));
+  interactive = true;
+  await s.advance(1000); await s.advance(5000);
+  assert.equal(recoveries, 1);
+  assert.equal((await show).reason, 'closed-without-reward');
+  assert.equal(s.ads.isRewardVideoShowing, false);
+  s.runtime.stop();
+});
 test('a late reward from an older viewing cannot credit the current viewing through global events', async () => {
   const s = setup(); await flush(); let oldCredits = 0, newCredits = 0, finishOld;
   s.plugin.showRewardVideoAd = () => { s.events.get('showed')(); return new Promise(resolve => { finishOld = resolve; }); };
@@ -269,6 +316,29 @@ test('a hidden loaded banner is restored without a new request and only SDK impr
   assert.equal(s.counters.includes('banner.impression'), false);
   s.events.get('banner-impression')();
   assert.equal(s.counters.filter(x => x === 'banner.impression').length, 1);
+  await banner.dispose(); s.runtime.stop();
+});
+test('a missing native banner on hide is replaced immediately at the next eligible screen', async () => {
+  const s = setup(); await flush();
+  const banner = s.banner();
+  await banner.setMode('visible'); s.events.get('banner-loaded')(); await flush();
+  s.plugin.hideBanner = async () => { throw new Error('You tried to hide a banner that was never shown'); };
+  await banner.setMode('hidden'); await banner.setMode('visible');
+  assert.deepEqual(s.calls, ['banner', 'banner']);
+  await banner.dispose(); s.runtime.stop();
+});
+test('new banner size callback and current-size query update the reserved slot without reloading', async () => {
+  const s = setup(); await flush(); const sizes = [];
+  s.stateEvent({ ...s.state, bannerSizing: true });
+  s.plugin.getBannerSize = async () => ({ width: 360, height: 58 });
+  const banner = s.banner(undefined, async () => true, (w,h) => sizes.push([w,h]));
+  await banner.setMode('visible'); s.events.get('banner-size')({ width: 360, height: 50 });
+  s.events.get('banner-loaded')(); await flush();
+  assert.deepEqual(sizes.at(-1), [360, 58]);
+  await banner.setMode('hidden'); s.events.get('banner-size')({ width: 0, height: 0 });
+  assert.deepEqual(sizes.at(-1), [360, 58]);
+  await banner.setMode('visible');
+  assert.equal(s.calls.filter(x => x === 'banner').length, 1);
   await banner.dispose(); s.runtime.stop();
 });
 test('a visibility result received after backgrounding cannot restore or recreate a banner', async () => {
