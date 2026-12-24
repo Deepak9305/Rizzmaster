@@ -116,8 +116,13 @@ public class AdsStartupPlugin extends Plugin {
                 consent().requestConsentInfoUpdate(getActivity(), new ConsentRequestParameters.Builder().build(), () -> {
                     refreshing = false;
                     refreshed = true;
-                    formOpen = true;
-                    publish();
+                    // Returning users may already have a permitted preload. Don't
+                    // advertise a phantom form and discard it on a no-op UMP check.
+                    int status = consent().getConsentStatus();
+                    formOpen = !consent().canRequestAds() ||
+                        status == ConsentInformation.ConsentStatus.REQUIRED ||
+                        status == ConsentInformation.ConsentStatus.UNKNOWN;
+                    if (formOpen) publish();
                     try {
                         UserMessagingPlatform.loadAndShowConsentFormIfRequired(getActivity(), failure -> {
                             formOpen = false;

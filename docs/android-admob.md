@@ -21,18 +21,26 @@ The historical sections below describe earlier app versions. Current delivery:
   while eligible; successful refresh remains SDK-owned.
 - Interstitials preload at startup, show at the third successful generation and
   every five generations after an actual show, and preload two generations ahead
-  of subsequent opportunities. A missed opportunity stays due. A stale load
+  of subsequent opportunities. An in-flight preload may complete within the
+  same 350 ms response window as a UI transition. Interaction, navigation or
+  backgrounding cancels the wait. A missed opportunity stays due. A stale load
   cannot overwrite a newer native cache on upgraded APKs; older APKs serialize a
   still-pending native load. Late terminal callbacks from a recovered
   interstitial cannot finish a newer presentation. Cache lifetime remains 55 minutes and failed loads
   retry after 30 seconds while eligible. A native expired ad does not advance
   the schedule.
 - Rewarded ads keep the previous eligibility and five-credit earned claim
-  logic. The 8.5.1 native callback normally rejects immediately at dismissal;
+  logic. A native load event can complete a pending request if the bridge result
+  is lost. A replacement after invalidation requires its own bridge result,
+  since duplicate events have no request ID. Reconnecting or resuming preserves
+  the original 60-second retry deadline. The 8.5.1 native callback normally rejects immediately at dismissal;
   the tracked patch leaves a viewing-specific promise open for up to 60 seconds
   for a delayed mediated earned callback. Native fullscreen ownership can only
   be recovered after a stable interactive host return. Early closure gives no
   reward. Existing APKs continue using their supported bridge methods.
+- Android 1.2.10 keeps permitted preloads across a startup UMP check that
+  requires no form. The app still calls UMP on each launch and invalidates
+  caches on loss of permission or entry into a consent form.
 - The version-specific AdMob patch provides native interstitial load fencing,
   late-earned reward delivery, fullscreen lock recovery, and true SDK
   fullscreen impression events. Native paid-event callbacks continue separately.

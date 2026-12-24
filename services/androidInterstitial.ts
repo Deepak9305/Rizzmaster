@@ -16,6 +16,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   let foreground = false;
   let listenersReady = false;
   let loading: { revision: number } | null = null;
+  let onLoadSettled: (() => void) | undefined;
   let allowLoadEvents = true;
   let loadTimer: ReturnType<typeof setTimeout> | undefined;
   let cached: { adUnitId: string; expiresAt: number } | null = null;
@@ -82,7 +83,10 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
       retryAt = Date.now() + RETRY_MS;
       recordAdEvent('interstitial.load-failed', code);
     }
+    const wake = onLoadSettled;
+    onLoadSettled = undefined;
     refresh();
+    wake?.();
   };
 
   const confirmShown = () => {
@@ -173,7 +177,10 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   })).catch(() => {});
   const stopForeground = observeBannerForeground(active => {
     foreground = active;
-    if (!active) interactiveSince = null;
+    if (!active) {
+      interactiveSince = null;
+      onLoadSettled = undefined;
+    }
     else if (presentation) scheduleHostCheck();
     refresh();
   });
@@ -181,6 +188,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     if (!AdMobService.canRequestAds || AdMobService.privacyOptionsInProgress) {
       ++consentRevision;
       cached = null;
+      onLoadSettled = undefined;
     }
     refresh();
   });
@@ -188,6 +196,13 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   return {
     refresh,
     isPresenting: () => presentation !== null,
+    // Only observe a load already in flight. React owns the response deadline
+    // and rechecks the account, screen and interaction state before any show.
+    watchPendingLoad(wake: () => void) {
+      if (!loading || !ready() || skipGenerationAfterReward || presentation || AdMobService.isRewardVideoShowing) return;
+      onLoadSettled = wake;
+      return () => { if (onLoadSettled === wake) onLoadSettled = undefined; };
+    },
     onGenerationCompleted(onShown?: () => void) {
       if (skipGenerationAfterReward) {
         skipGenerationAfterReward = false;
@@ -223,6 +238,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     },
     stop() {
       stopped = true;
+      onLoadSettled = undefined;
       clearTimeout(timer);
       clearTimeout(loadTimer);
       clearTimeout(returnTimer);

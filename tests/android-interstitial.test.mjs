@@ -31,25 +31,50 @@ test('the App only defers a due interstitial within the same response and cancel
   const script = new vm.Script(ts.transpileModule('(' + effect + ')', {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText);
-  for (const action of ['clear', 'timeout', 'pointerdown', 'keydown', 'visibilitychange', 'editing', 'switch']) {
+  for (const action of ['clear', 'timeout', 'pointerdown', 'keydown', 'visibilitychange', 'editing', 'switch',
+    'load', 'late-load', 'load-tap', 'load-switch', 'load-busy']) {
     const listeners = new Map();
     const opportunity = { count: 3, nextAdAt: 3, utcDay: 'today' };
-    let shown = 0, now = 0;
+    let shown = 0, now = 0, loadingAd = action.includes('load'), wake;
     const state = {
       completedAndroidGeneration: { identity: 'user', view: 'HOME', opportunity },
       setCompletedAndroidGeneration: fn => { state.completedAndroidGeneration = fn(state.completedAndroidGeneration); },
       currentView: 'HOME', interstitialIdentity: 'user', profileRef: { current: { id: 'user' } },
-      readAndroidInterstitialState: () => opportunity, loading: true, interstitialUiBusy: false,
+      readAndroidInterstitialState: () => opportunity, loading: !loadingAd || action === 'load-busy', interstitialUiBusy: false,
       deferredInterstitial: { current: null }, rewardedAdInProgressRef: { current: false }, isPrivacyFormOpen: false,
-      interstitialRef: { current: { onGenerationCompleted: fn => fn?.() } },
+      interstitialRef: { current: {
+        watchPendingLoad(fn) {
+          if (!loadingAd) return;
+          wake = fn;
+          return () => { wake = undefined; };
+        },
+        onGenerationCompleted: fn => fn?.(),
+      } },
       recordAndroidInterstitialShown: () => shown++, recordAdEvent() {},
       Date: { now: () => now }, setTimeout: fn => listeners.set('timeout', fn), clearTimeout: () => listeners.delete('timeout'),
       document: { addEventListener: (key, fn) => listeners.set(key, fn), removeEventListener: key => listeners.delete(key),
         activeElement: { matches: () => action === 'editing' } },
     };
     const run = script.runInNewContext(state);
-    const cleanup = run();
+    let cleanup = run();
     assert.equal(shown, 0);
+    if (loadingAd) {
+      if (action === 'load-busy') {
+        cleanup(); now = 200; state.loading = false; cleanup = run();
+      }
+      assert.ok(wake);
+      if (action === 'load-tap') listeners.get('pointerdown')();
+      if (action === 'load-switch') state.interstitialIdentity = 'other';
+      now = action === 'late-load' || action === 'load-busy' ? 351 : 349;
+      loadingAd = false;
+      wake();
+      cleanup();
+      run();
+      assert.equal(shown, action === 'load' ? 1 : 0, action);
+      assert.equal(state.completedAndroidGeneration, null);
+      assert.equal(listeners.size, 0);
+      continue;
+    }
     listeners.get(action)?.();
     cleanup?.();
     assert.equal(listeners.size, 0);
@@ -59,6 +84,27 @@ test('the App only defers a due interstitial within the same response and cancel
     run();
     assert.equal(shown, action === 'clear' ? 1 : 0, action);
     assert.equal(state.completedAndroidGeneration, null);
+  }
+});
+
+test('a finishing native load wakes only the current opportunity and never auto-shows', async () => {
+  for (const action of ['ready', 'cancel', 'background', 'consent', 'stop']) {
+    const s = await setup();
+    let wakes = 0;
+    const cancel = s.controller.watchPendingLoad(() => wakes++);
+    if (action === 'cancel') cancel();
+    if (action === 'background') s.foreground(false);
+    if (action === 'consent') { s.ads.canRequestAds = false; s.readiness(); }
+    if (action === 'stop') s.controller.stop();
+    await s.load();
+    s.emit('loaded', { adUnitId: 'production-id' });
+    assert.equal(wakes, action === 'ready' ? 1 : 0);
+    assert.equal(s.calls.length, 1);
+    if (action === 'ready' || action === 'cancel') {
+      s.controller.onGenerationCompleted(() => {});
+      assert.deepEqual(s.calls[1], ['show', 'sdk-id']);
+    }
+    s.controller.stop();
   }
 });
 

@@ -58,6 +58,8 @@ export const SimpleAds = {
     timer: null as ReturnType<typeof setTimeout> | null,
     rewardAdId: '', eligible: null as (() => boolean) | null,
     loadTask: null as Promise<boolean> | null,
+    rewardLoad: null as { adId: string; resolve: () => void; reject: (error: unknown) => void } | null,
+    requireRewardLoadResult: false,
     loadRetryAt: 0, rewardVideoPreparedAt: 0, cachedAdId: '',
     rewardVideoRequestCount: 0, generation: 0, actionVersion: 0,
     isRewardVideoShowing: false, rewardVideoDisplayStarted: false,
@@ -80,10 +82,11 @@ export const SimpleAds = {
             rewardImpressions: this.state.fullscreenSdkImpressions ? 'available: SDK callback' : 'unavailable: stock plugin exposes paid events only' };
     },
     apply(state: AdsState) {
-        if ((this.state.canRequestAds && !state.canRequestAds) || (!this.state.formOpen && state.formOpen)) this.invalidateRewardVideo(false);
+        const invalidate = (this.state.canRequestAds && !state.canRequestAds) || (!this.state.formOpen && state.formOpen);
         this.state = state;
         recordAdEvent(state.error ? 'startup.error' : 'startup.state');
-        this.notify();
+        if (invalidate) this.invalidateRewardVideo(false);
+        else this.notify();
         this.schedule();
         if (this.ready() && this.eligible?.() && !this.isRewardVideoShowing) void this.prepareRewardVideo(this.rewardAdId, undefined, this.eligible);
     },
@@ -103,6 +106,16 @@ export const SimpleAds = {
         };
         observeAdEvent('onRewardedVideoAdSdkImpression', () => recordAdEvent('reward.impression'));
         observeAdEvent(RewardAdPluginEvents.AdImpression, info => recordAdEvent('reward.paid-event', info?.networkName));
+        // Android sends both a load event and a call result. Either can settle
+        // the one outstanding load. Only the per-show promise can grant credits.
+        observeAdEvent(RewardAdPluginEvents.Loaded, info => {
+            const load = this.rewardLoad;
+            if (!stopped && load && info?.adUnitId === load.adId) load.resolve();
+        });
+        observeAdEvent(RewardAdPluginEvents.FailedToLoad, error => {
+            // -1 can also mean a show attempt found no native cache.
+            if (!stopped && Number(error?.code) !== -1) this.rewardLoad?.reject(error);
+        });
         let revision = 0;
         const registration = Startup.addListener('stateChanged', state => { if (!stopped) { revision++; this.apply(state); } });
         void registration.then(handle => { if (stopped) void handle.remove(); else listener = handle; }).catch(e => console.warn('[Ads] State listener failed', e));
@@ -129,8 +142,12 @@ export const SimpleAds = {
     schedule() {
         this.clearTimer();
         if (!this.active || !this.online) return;
-        const delay = this.ready() && this.eligible?.() && this.hasFreshRewardVideo(this.rewardAdId)
-            ? Math.max(1000, CACHE_MS - (Date.now() - this.rewardVideoPreparedAt)) : RETRY_MS;
+        let delay = RETRY_MS;
+        if (this.ready() && this.eligible?.()) {
+            const now = Date.now();
+            if (this.hasFreshRewardVideo(this.rewardAdId)) delay = Math.max(1000, CACHE_MS - (now - this.rewardVideoPreparedAt));
+            else if (this.loadRetryAt > now) delay = this.loadRetryAt - now;
+        }
         this.timer = setTimeout(() => { this.timer = null; void this.tick(); }, delay);
     },
     async tick() {
@@ -198,9 +215,19 @@ export const SimpleAds = {
     async prepareRewardVideo(adId: string, _ssv?: unknown, canPrepare: () => boolean = () => true): Promise<boolean> {
         if (this.isRewardVideoShowing || !adId || !canPrepare() || !this.ready()) return false;
         if (this.hasFreshRewardVideo(adId)) return true;
-        if (this.loadTask) return bounded('Reward load', this.loadTask, 35000).catch(() => false);
-        if (Date.now() < this.loadRetryAt) return false;
         const generation = this.generation;
+        if (this.loadTask) {
+            const pending = this.loadTask;
+            // A tap made after consent/identity changed can be waiting behind
+            // an obsolete preload. Join its replacement within the same timeout.
+            const joined = pending.then(loaded => {
+                if (generation !== this.generation || !canPrepare()) return false;
+                if (!loaded && this.loadTask && this.loadTask !== pending) return this.loadTask;
+                return loaded;
+            });
+            return bounded('Reward load', joined, 35000).catch(() => false);
+        }
+        if (Date.now() < this.loadRetryAt) return false;
         let requested = false;
         // Keep this underlying promise until native settles, even after the UI wait expires.
         // Stock native caches by ad ID: another overlapping load could replace the wrong ad.
@@ -209,7 +236,12 @@ export const SimpleAds = {
             requested = true;
             this.rewardVideoRequestCount++;
             recordAdEvent('reward.request');
-            return AdMob.prepareRewardVideoAd({ adId, isTesting: false });
+            return new Promise<void>((resolve, reject) => {
+                // Events have no request token. An invalidated load's duplicate
+                // event must never make its immediate replacement look ready.
+                if (!this.requireRewardLoadResult) this.rewardLoad = { adId, resolve, reject };
+                void AdMob.prepareRewardVideoAd({ adId, isTesting: false }).then(() => resolve(), reject);
+            });
         }).then(() => {
             if (!requested || generation !== this.generation || !this.canRequestAds || this.privacyOptionsInProgress) return false;
             this.cachedAdId = adId;
@@ -217,8 +249,19 @@ export const SimpleAds = {
             this.loadRetryAt = 0;
             recordAdEvent('reward.loaded');
             return true;
-        }, error => { this.loadRetryAt = Date.now() + RETRY_MS; recordAdEvent('reward.failed', error?.code); return false; })
-            .finally(() => { this.loadTask = null; this.notify(); this.schedule(); });
+        }, error => {
+            if (generation === this.generation) this.loadRetryAt = Date.now() + RETRY_MS;
+            recordAdEvent('reward.failed', error?.code);
+            return false;
+        }).finally(() => {
+            if (requested) this.requireRewardLoadResult = generation !== this.generation;
+            this.rewardLoad = null;
+            this.loadTask = null;
+            this.notify();
+            // Eligibility may have returned while an obsolete load was finishing.
+            if (generation !== this.generation && this.ready() && this.eligible?.()) void this.tick();
+            else this.schedule();
+        });
         return bounded('Reward load', this.loadTask, 35000).catch(() => false);
     },
     async showRewardVideo(adId: string, ssv?: unknown, onShow?: () => void, onEarned?: () => void): Promise<boolean> {
@@ -234,8 +277,9 @@ export const SimpleAds = {
         if (!await this.waitForRewardReady(actionVersion)) return fail(actionVersion !== this.actionVersion ? 'cancelled' : !this.online ? 'offline' : 'not-ready');
         if (actionVersion !== this.actionVersion) return fail('cancelled');
         const generation = this.generation;
-        if (!await this.prepareRewardVideo(adId)) return fail(this.loadTask ? 'load-pending' : Date.now() < this.loadRetryAt ? 'retry-wait' : 'load-failed', Math.max(0, Math.ceil((this.loadRetryAt - Date.now()) / 1000)));
+        const prepared = await this.prepareRewardVideo(adId);
         if (generation !== this.generation || actionVersion !== this.actionVersion) return fail('cancelled');
+        if (!prepared) return fail(this.loadTask ? 'load-pending' : Date.now() < this.loadRetryAt ? 'retry-wait' : 'load-failed', Math.max(0, Math.ceil((this.loadRetryAt - Date.now()) / 1000)));
         if (this.isRewardVideoShowing) return fail('busy');
         if (!this.ready()) return fail(!this.online ? 'offline' : 'not-ready');
         this.isRewardVideoShowing = true;
@@ -345,6 +389,7 @@ export const SimpleAds = {
             if (!this.ready() || generation !== this.generation) { finish('cancelled'); return result; }
             this.cachedAdId = ''; this.rewardVideoPreparedAt = 0;
             issued = true;
+            recordAdEvent('reward.show-attempt');
             timer = setTimeout(() => {
                 // A native show cannot be cancelled through stock plugin APIs. Release
                 // the UI wait, but retain ownership until a terminal native callback.

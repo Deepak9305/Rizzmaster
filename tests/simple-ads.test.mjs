@@ -32,7 +32,7 @@ function setup() {
     getPresentationState: async () => { throw new Error('Original APK: method unavailable'); } };
   const imports = {
     '@capacitor/core': { Capacitor: { isNativePlatform: () => true, isPluginAvailable: () => true }, registerPlugin: () => startup },
-    '@capacitor-community/admob': { AdMob: plugin, RewardAdPluginEvents: { Showed: 'showed', Rewarded: 'earned', Dismissed: 'closed', FailedToShow: 'show-error' },
+    '@capacitor-community/admob': { AdMob: plugin, RewardAdPluginEvents: { Loaded: 'loaded', FailedToLoad: 'load-error', Showed: 'showed', Rewarded: 'earned', Dismissed: 'closed', FailedToShow: 'show-error' },
       BannerAdPluginEvents: { Loaded: 'banner-loaded', FailedToLoad: 'banner-error', AdImpression: 'banner-impression', SizeChanged: 'banner-size' }, BannerAdSize: { BANNER: 'small', ADAPTIVE_BANNER: 'adaptive' }, BannerAdPosition: { TOP_CENTER: 'top' } },
     './bannerLifecycle': { observeBannerForeground: fn => { foreground = fn; fn(true); return () => {}; } },
     './adDiagnostics': { recordAdEvent: name => counters.push(name), getAdDeliveryDiagnostics: () => ({}) },
@@ -126,6 +126,56 @@ test('failed preloads retry once per minute and pause in background', async () =
   await s.advance(59000); assert.equal(s.calls.length, 1);
   s.foreground(false); await s.advance(5000); assert.equal(s.calls.length, 1);
   s.foreground(true); await flush(); assert.equal(s.calls.length, 2);
+  s.runtime.stop();
+});
+test('a reward load event rescues a lost bridge response without showing twice or granting early', async () => {
+  const s = setup(); await flush();
+  let finish, credits = 0;
+  s.plugin.prepareRewardVideoAd = () => { s.calls.push('load'); return new Promise(resolve => { finish = resolve; }); };
+  s.ads.setRewardEligibility('reward', () => true); await flush();
+  const viewing = s.ads.watchRewardVideo('reward', undefined, undefined, () => credits += 5); await flush();
+  s.events.get('loaded')({ adUnitId: 'other' });
+  s.events.get('load-error')({ code: -1 }); await flush();
+  assert.deepEqual(s.calls, ['load']);
+  s.events.get('loaded')({ adUnitId: 'reward' }); await flush();
+  assert.deepEqual(s.calls, ['load', 'show']);
+  finish(); await flush();
+  assert.equal(s.counters.filter(event => event === 'reward.loaded').length, 1);
+  assert.equal(credits, 0);
+  s.earn(); await flush(); s.events.get('closed')(); await s.advance(5000);
+  assert.equal((await viewing).earned, true);
+  assert.equal(credits, 5);
+  s.runtime.stop();
+});
+test('reward load failure events preserve the original retry deadline across reconnect and resume', async () => {
+  const s = setup(); await flush();
+  s.plugin.prepareRewardVideoAd = () => { s.calls.push('load'); return new Promise(() => {}); };
+  s.ads.setRewardEligibility('reward', () => true); await flush();
+  s.events.get('load-error')({ code: 3 }); await flush();
+  s.foreground(false); s.runtime.setOnline(false);
+  await s.advance(45000); s.foreground(true); s.runtime.setOnline(true); await flush();
+  await s.advance(14999); assert.deepEqual(s.calls, ['load']);
+  await s.advance(1); assert.deepEqual(s.calls, ['load', 'load']);
+  s.runtime.stop();
+});
+test('an invalidated in-flight reward finishes before the replacement and cannot poison its retry', async () => {
+  const s = setup(); await flush();
+  let fail, finish;
+  s.plugin.prepareRewardVideoAd = () => { s.calls.push('load'); return new Promise((resolve, reject) => { finish = resolve; fail = reject; }); };
+  s.ads.setRewardEligibility('reward', () => true); await flush();
+  s.stateEvent({ ...s.state, formOpen: true }); s.stateEvent(s.state); await flush();
+  const viewing = s.ads.watchRewardVideo('reward'); await flush();
+  assert.deepEqual(s.calls, ['load']);
+  fail({code: 3}); await flush();
+  assert.deepEqual(s.calls, ['load', 'load']);
+  s.events.get('load-error')({ code: 3 });
+  s.events.get('loaded')({ adUnitId: 'reward' }); await flush();
+  assert.equal(s.ads.hasFreshRewardVideo('reward'), false);
+  assert.equal(s.ads.rewardVideoPreparing, true);
+  finish(); await flush();
+  assert.deepEqual(s.calls, ['load', 'load', 'show']);
+  s.earn(); await flush(); s.events.get('closed')(); await s.advance(5000);
+  assert.equal((await viewing).earned, true);
   s.runtime.stop();
 });
 test('load timeout never permits a second native load, late callback is invalidated on identity change', async () => {

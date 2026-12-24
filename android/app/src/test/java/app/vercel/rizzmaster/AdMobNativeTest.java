@@ -164,6 +164,21 @@ public class AdMobNativeTest {
             assertFalse(result.getValue().getBoolean("sdkReady"));
             callback.get().onInitializationComplete(mock(InitializationStatus.class));
             assertTrue(states.get(states.size()-1).getBoolean("sdkReady"));
+            // UMP's update can finish after a permitted preload is already in flight.
+            when(consent.getConsentStatus()).thenReturn(ConsentInformation.ConsentStatus.OBTAINED);
+            org.mockito.ArgumentCaptor<ConsentInformation.OnConsentInfoUpdateSuccessListener> update =
+                org.mockito.ArgumentCaptor.forClass(ConsentInformation.OnConsentInfoUpdateSuccessListener.class);
+            verify(consent).requestConsentInfoUpdate(eq(activity), any(), update.capture(), any());
+            ump.when(() -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(eq(activity), any()))
+                .thenAnswer(i -> {
+                    i.getArgument(1, ConsentForm.OnConsentFormDismissedListener.class).onConsentFormDismissed(null);
+                    return null;
+                });
+            update.getValue().onConsentInfoUpdateSuccess();
+            ump.verify(() -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(eq(activity), any()));
+            for (JSObject state : states) assertFalse(state.getBoolean("formOpen"));
+            assertFalse(states.get(states.size()-1).getBoolean("busy"));
+            sdk.verify(() -> MobileAds.initialize(eq(context), any()), times(1));
         }
     }
 

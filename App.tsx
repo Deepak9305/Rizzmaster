@@ -749,7 +749,10 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   useEffect(() => {
     if (!completedAndroidGeneration) return;
     const { identity, view, opportunity } = completedAndroidGeneration;
-    const clear = () => setCompletedAndroidGeneration(previous => previous === completedAndroidGeneration ? null : previous);
+    const clear = () => {
+      if (deferredInterstitial.current?.opportunity === opportunity) deferredInterstitial.current = null;
+      setCompletedAndroidGeneration(previous => previous?.opportunity === opportunity ? null : previous);
+    };
     if (view !== currentView || identity !== interstitialIdentity || profileRef.current?.id !== identity ||
         profileRef.current.is_premium) { clear(); return; }
     const current = readAndroidInterstitialState(identity);
@@ -757,7 +760,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     const due = current.count >= current.nextAdAt;
     const editing = document.activeElement?.matches('textarea, input, [contenteditable="true"]');
     const busy = loading || interstitialUiBusy;
-    // Start the grace period only if a committed response has to wait for UI.
+    // Share one deadline between UI transitions and a finishing native load.
     // Rendering a long response on a slow device should not consume it.
     const pending = deferredInterstitial.current;
     const expiresAt = pending?.opportunity === opportunity ? pending.expiresAt : Date.now() + 350;
@@ -765,20 +768,26 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     const blocked = document.hidden || editing || rewardedAdInProgressRef.current || isPrivacyFormOpen;
     // Allow a transient UI transition to finish only inside this response's
     // display window. Never interrupt a new interaction or a resumed session.
-    if (due && busy && !blocked && remaining > 0) {
+    const mayWait = due && !blocked && remaining > 0;
+    const stopWaiting = mayWait && !busy ? interstitialRef.current?.watchPendingLoad(() => {
+      if (deferredInterstitial.current?.opportunity !== opportunity) return;
+      setCompletedAndroidGeneration(previous => previous === completedAndroidGeneration ? { ...previous } : previous);
+    }) : undefined;
+    if (mayWait && (busy || stopWaiting)) {
       deferredInterstitial.current = { opportunity, expiresAt };
       const cancel = () => {
         if (deferredInterstitial.current?.opportunity !== opportunity) return;
         deferredInterstitial.current = null;
         recordAdEvent('interstitial.opportunity');
-        recordAdEvent('interstitial.skipped', 'ui-busy');
+        recordAdEvent('interstitial.skipped', busy ? 'ui-busy' : 'load-pending');
         interstitialRef.current?.onGenerationCompleted();
         clear();
       };
       const timer = setTimeout(cancel, remaining);
-      const events = ['pointerdown', 'keydown', 'wheel', 'input', 'visibilitychange'] as const;
+      const events = ['pointerdown', 'keydown', 'wheel', 'input', 'focusin', 'visibilitychange'] as const;
       for (const event of events) document.addEventListener(event, cancel, true);
       return () => {
+        stopWaiting?.();
         clearTimeout(timer);
         for (const event of events) document.removeEventListener(event, cancel, true);
       };
