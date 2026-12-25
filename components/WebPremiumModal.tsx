@@ -92,7 +92,7 @@ export default function WebPremiumModal({ isOpen, isAuthenticated, isPremium, pr
           <p className="text-xs text-white/50">{isPremium ? 'Your Rizz Master Premium is active.' : 'Free includes 3 web credits per day. Premium unlocks unlimited generations.'}</p>
         </div>
         <div className="premium-web-columns">
-        <PremiumBenefits />
+        <PremiumBenefits web />
         <div className="premium-purchase">
         {isPremium ? <div className="space-y-3">
           {hasDodo ? <button type="button" disabled={busy} onClick={() => void openPortal()} className="w-full rounded-xl bg-gradient-to-r from-yellow-600 to-amber-500 p-3 font-bold text-black disabled:opacity-50">{busy ? 'Opening billing settings…' : 'Manage subscription'}</button> : <p className="text-center text-xs text-white/60">Manage your Google Play subscription in Google Play.</p>}

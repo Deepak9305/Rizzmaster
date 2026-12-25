@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 
@@ -31,6 +31,13 @@ async function copyMobileBundle(source, destination) {
     const to = join(destination, entry.name);
     if (entry.isDirectory()) {
       await copyMobileBundle(from, to);
+    } else if (from === join(webBuild, 'index.html')) {
+      // The native fallback starts with the original app preloader.
+      const html = await readFile(from, 'utf8');
+      await writeFile(to, html
+        .replace(/<link rel="canonical"[^>]*>/, '')
+        .replace(/<div id="root" data-prerendered="true">[\s\S]*?<\/div>\s*<\/body>/,
+          '<div id="root"><div id="app-preloader" style="position: fixed; inset: 0; background-color: #050505; z-index: 99999;"></div></div>\n</body>'));
     } else if (entry.isFile()) {
       await cp(from, to);
     }

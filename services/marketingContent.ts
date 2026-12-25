@@ -33,6 +33,7 @@ export interface BlogSection {
 
 export interface BlogPost {
   slug: string;
+  webOnly?: boolean;
   title: string;
   seoTitle?: string;
   description: string;
@@ -53,6 +54,82 @@ export interface BlogPost {
 }
 
 export const BLOG_POSTS: BlogPost[] = [
+  {
+    slug: 'is-rizz-master-premium-worth-it',
+    webOnly: true,
+    title: 'Is Rizz Master Premium Worth It?',
+    seoTitle: 'Is Premium Worth It? Free vs. Paid',
+    description: 'See what three free web credits buy, how Premium changes the experience, and when paying weekly or monthly makes sense.',
+    excerpt: 'Stick with the free plan if you usually need help with one or two texts a day. Premium earns its keep when you regularly run out of credits mid-conversation or want separate writing styles for different situations.',
+    date: '2026-12-26',
+    updatedAt: '2026-12-26',
+    readingTime: '4 min read',
+    category: 'Product Guides',
+    author: 'jake',
+    keywords: ['is Rizz Master Premium worth it', 'Rizz Master free vs premium', 'Rizz Master pricing', 'Rizz Master web credits', 'AI dating assistant'],
+    image: '/blog/rizz-master-premium-replies.jpg',
+    imageWebp: '/blog/rizz-master-premium-replies.webp',
+    imageAlt: 'Rizz Master shows Tease, Smooth and Chaotic replies to a pool rematch invitation, with two credits left.',
+    imageCaption: 'An illustrative conversation in the web tool. One text request gives you all three replies.',
+    faqs: [
+      { question: 'Can I try Rizz Master without paying?', answer: 'Yes. Choose Continue as Guest on the web and try three daily credits. You need an account to subscribe.' },
+      { question: 'Do I pay a credit for each reply?', answer: 'No. One text request costs one credit and returns a set of three replies. A screenshot request costs two credits.' },
+      { question: 'How do I cancel Premium?', answer: 'Sign in to the account you used to subscribe, open Premium and choose Manage subscription. You can cancel in the Dodo billing portal.' }
+    ],
+    sections: [
+      {
+        heading: 'Start with one message',
+        paragraphs: [
+          'You played pool together last night. This morning your phone lights up. “I want a rematch. When are you free?” You know you want to see them again. You’re deciding whether to tease them about losing or just pick a time.',
+          'Enter the message in Chat Reply and add the detail about pool. One credit buys the whole set of suggestions. Here’s how three different replies could sound.'
+        ],
+        bullets: [
+          'Tease: “You’re already planning the rematch? I knew losing at pool would keep you up.”',
+          'Smooth: “I want to see you again too. How about Friday at eight?”',
+          'Chaotic: “The pool table has filed a formal complaint. It wants us back on Friday.”'
+        ]
+      },
+      {
+        heading: 'What three free credits buy',
+        paragraphs: [
+          'The Smooth reply answers the question. If you like the joke in Tease, borrow it and add your own availability. “You’re already planning the rematch? Friday at eight works for me.” You still have two credits left.',
+          'Now imagine the invitation came after a long exchange about who gets to pick the next spot. A screenshot lets you include that history without retyping it. That costs two credits, leaving one for a text follow-up.',
+          'Your three web credits reset at midnight UTC. You can spend them on three text requests, or on one screenshot and one text request. A text request for a bio or a Coach response also uses one credit.'
+        ]
+      },
+      {
+        heading: 'When Premium makes a difference',
+        paragraphs: [
+          'Say you used two credits on the screenshot and one on a follow-up. They reply, “Friday works, but I’m bringing a friend.” You were hoping for a date. You could ask Coach for help clarifying that without making things awkward. On the free plan, you’d have to wait for the reset.',
+          'Premium gives you unlimited generations across Chat Reply, Profile Bio and Rizz AI Coach, including screenshot requests. You can explore a different answer as the conversation changes. Fair-use and service limits still apply.',
+          'The extra styles matter if you keep rewriting the same kinds of lines. Free users can choose Flirty, Funny, Wholesome or Nonchalant for replies. Premium adds Romantic, Intellectual and Savage, plus all the bio styles.'
+        ]
+      },
+      {
+        heading: 'How much does Rizz Master Premium cost?',
+        paragraphs: [
+          'The standard web prices are $4.99 per week and $15.99 per month in US dollars. Purchasing Power Parity pricing offers up to 50% off in eligible countries. Open Premium to see your local price and check the final total at checkout.',
+          'At the standard prices, three weekly payments total $14.97. A fourth takes you to $19.96. If you expect to use the tool for a full month, the monthly plan costs $3.97 less than four weekly payments. Compare your own quotes before choosing.',
+          'Both plans renew automatically. If you only want a week to update your dating profile, remember to cancel in the billing portal before the next renewal.'
+        ]
+      },
+      {
+        heading: 'Would you use the extra personas?',
+        paragraphs: [
+          'The free plan gives you two Coach personas and one custom persona. Premium unlocks all four Coach personas and lets you create three custom ones.',
+          'Try setting up a custom persona for first dates. Give it a short instruction like “Keep it under two sentences. Use dry humor. If they ask when I’m free, give a day and a time.” For a profile bio, you might prefer a second persona that writes about your interests without making every sentence a punchline.',
+          'If one voice works across those situations, the free custom persona may be all you need. If you keep editing it back and forth, separate personas save you that work.'
+        ]
+      },
+      {
+        heading: 'Try this before subscribing',
+        paragraphs: [
+          'Use the free plan for a week. Each time you run out, jot down what you wanted to do next. Did you need help with a new message, or were you hoping a fourth version of the same reply would feel safer to send?',
+          'If you often have a new question and no credits, try a week of Premium. If you keep asking for rewrites and sending your first choice anyway, keep the free plan. The best test is how often you actually use the extra help.'
+        ]
+      }
+    ]
+  },
   {
     slug: 'when-a-joke-stops-being-funny',
     title: 'When a Joke Stops Being Funny: What to Say When Someone Takes Banter Too Far',

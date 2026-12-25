@@ -193,7 +193,7 @@ const PlayStoreButton: React.FC<{
   </a>
 );
 
-const MarketingNav: React.FC<{ navigate: (path: string) => void }> = ({ navigate }) => (
+const MarketingNav: React.FC<{ navigate: (path: string) => void; webOnly?: boolean }> = ({ navigate, webOnly }) => (
   <header className="relative z-20 border-b border-white/[0.07] bg-black/30 backdrop-blur-xl">
     <div className="marketing-container flex h-20 items-center justify-between gap-6">
       <button onClick={() => navigate(MARKETING_HOME_PATH)} className="flex items-center gap-3 text-left" aria-label="Rizz Master home">
@@ -210,7 +210,7 @@ const MarketingNav: React.FC<{ navigate: (path: string) => void }> = ({ navigate
         <a href="/rizzline-pickup-lines" onClick={(event) => { event.preventDefault(); navigate('/rizzline-pickup-lines'); }} className="transition-colors hover:text-white">Rizzline</a>
       </nav>
 
-      <PlayStoreButton compact supportText="Free Android app" />
+      {webOnly ? <a href="/" className="rounded-full bg-pink-500 px-4 py-2 text-sm font-bold text-white">Try Rizz Master</a> : <PlayStoreButton compact supportText="Free Android app" />}
     </div>
     <nav className="marketing-container flex gap-6 pb-4 text-xs font-semibold text-white/70 md:hidden" aria-label="Web tools and guides">
       <a href="/" className="py-2 hover:text-white">Chat Reply</a>
@@ -227,7 +227,7 @@ const OFFICIAL_LEGAL_LINKS = [
   { label: 'Google Play refunds', href: 'https://support.google.com/googleplay/answer/2479637' }
 ] as const;
 
-const MarketingFooter: React.FC<{ navigate: (path: string) => void }> = ({ navigate }) => (
+const MarketingFooter: React.FC<{ navigate: (path: string) => void; webOnly?: boolean }> = ({ navigate, webOnly }) => (
   <footer className="border-t border-white/[0.08] bg-black/50">
     <div className="marketing-container flex flex-col gap-8 py-10 md:flex-row md:items-center md:justify-between">
       <div>
@@ -241,9 +241,9 @@ const MarketingFooter: React.FC<{ navigate: (path: string) => void }> = ({ navig
         <a href="/terms" onClick={(event) => { event.preventDefault(); navigate('/terms'); }} className="transition-colors hover:text-white">Terms</a>
         <a href="/support" onClick={(event) => { event.preventDefault(); navigate('/support'); }} className="transition-colors hover:text-white">Support</a>
       </div>
-      <div className="flex max-w-md flex-wrap gap-x-4 gap-y-2 text-[11px] font-medium text-white/30">
+      {!webOnly && <div className="flex max-w-md flex-wrap gap-x-4 gap-y-2 text-[11px] font-medium text-white/30">
         {OFFICIAL_LEGAL_LINKS.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noreferrer" className="transition-colors hover:text-white/70">{link.label}</a>)}
-      </div>
+      </div>}
       <p className="text-xs text-white/25">© {new Date().getFullYear()} Rizz Master</p>
     </div>
   </footer>
@@ -1199,27 +1199,34 @@ const ArticlePage: React.FC<{ post: BlogPost; navigate: (path: string) => void }
           <ArticleQuickAnswer post={post} />
           <ArticleExampleBox examples={ARTICLE_EXAMPLES[post.slug]} />
           <ArticleDoDont post={post} />
-          <ArticleInternalLinks post={post} navigate={navigate} />
+          {!post.webOnly && <ArticleInternalLinks post={post} navigate={navigate} />}
           {post.slug === 'what-to-text-when-they-stop-replying' && <figure className="overflow-hidden rounded-3xl border border-amber-300/15 bg-black/20"><img src="/blog/what-to-text-when-they-stop-replying-follow-up.svg" alt="Three calm follow-up directions: check in, make a plan, or close the conversation" className="aspect-[3/2] w-full object-cover" loading="lazy" decoding="async" /><figcaption className="border-t border-white/10 px-5 py-3 text-xs text-white/35">Choose the message that matches what you actually want, not the one most likely to provoke a reply.</figcaption></figure>}
           <ArticleResources post={post} />
-          <ArticleFaq post={post} />
+          {!post.webOnly && <ArticleFaq post={post} />}
         </div>
         <div className="mt-12 space-y-12">
           {post.sections.map((section, index) => <React.Fragment key={section.heading}>
             {reviewPromotionLayout && index === promotionLayout.appIndex && <ArticleCta navigate={navigate} />}
-            {index === middleIndex && (reviewPromotionLayout ? <aside aria-label="Ebook promotion" className="my-2 flex items-center gap-5 rounded-3xl border border-pink-300/25 bg-gradient-to-br from-pink-500/15 to-purple-500/10 p-5 md:p-7"><picture className="w-24 shrink-0 sm:w-36"><source type="image/webp" srcSet="/promotions/make-her-think-about-you-cover.webp" /><img src="/promotions/make-her-think-about-you-cover.png" alt="Make Her Think About You Every Night by Amelia Smith" width="600" height="600" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-contain" /></picture><div><p className="text-xs font-bold uppercase tracking-widest text-pink-200/75">Our ebook</p><h2 className="mt-2 text-xl font-bold leading-tight text-white sm:text-2xl">Make Her Think About You Every Night</h2><p className="mt-3 text-sm leading-6 text-white/60">A private guide to words, timing, and tension that lingers.</p><a href="https://ameliasmithreal.gumroad.com/l/yzcpp" target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-pink-500 px-5 py-3 text-sm font-bold text-white hover:bg-pink-400">Get the PDF →</a></div></aside> : <ArticleCta navigate={navigate} compact />)}
+            {!post.webOnly && index === middleIndex && (reviewPromotionLayout ? <aside aria-label="Ebook promotion" className="my-2 flex items-center gap-5 rounded-3xl border border-pink-300/25 bg-gradient-to-br from-pink-500/15 to-purple-500/10 p-5 md:p-7"><picture className="w-24 shrink-0 sm:w-36"><source type="image/webp" srcSet="/promotions/make-her-think-about-you-cover.webp" /><img src="/promotions/make-her-think-about-you-cover.png" alt="Make Her Think About You Every Night by Amelia Smith" width="600" height="600" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl object-contain" /></picture><div><p className="text-xs font-bold uppercase tracking-widest text-pink-200/75">Our ebook</p><h2 className="mt-2 text-xl font-bold leading-tight text-white sm:text-2xl">Make Her Think About You Every Night</h2><p className="mt-3 text-sm leading-6 text-white/60">A private guide to words, timing, and tension that lingers.</p><a href="https://ameliasmithreal.gumroad.com/l/yzcpp" target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-pink-500 px-5 py-3 text-sm font-bold text-white hover:bg-pink-400">Get the PDF →</a></div></aside> : <ArticleCta navigate={navigate} compact />)}
             <section><h2 className="text-2xl font-bold tracking-tight text-white md:text-3xl">{section.heading}</h2>{section.paragraphs.map((paragraph) => <p key={paragraph} className="mt-5 text-base leading-8 text-white/60">{paragraph}</p>)}<ArticleSectionImage section={section} />{section.bullets && <ul className="mt-6 space-y-3 rounded-2xl border border-pink-300/10 bg-pink-300/[0.04] p-5 text-sm leading-7 text-white/65">{section.bullets.map((bullet) => <li key={bullet} className="flex gap-3"><span className="mt-1 text-pink-300">&#10022;</span><span>{bullet}</span></li>)}</ul>}</section>
           </React.Fragment>)}
         </div>
-        {!reviewPromotionLayout && <ArticleCta navigate={navigate} />}
+        {post.webOnly && <ArticleFaq post={post} />}
+        {!reviewPromotionLayout && <ArticleCta navigate={navigate} webOnly={post.webOnly} />}
         <RelatedPosts post={post} navigate={navigate} />
       </article>
     </main>
-    <MarketingFooter navigate={navigate} />
+    <MarketingFooter navigate={navigate} webOnly={post.webOnly} />
   </>;
 };
 
-const ArticleCta: React.FC<{ navigate: (path: string) => void; compact?: boolean }> = ({ navigate, compact = false }) => <div className={`relative overflow-hidden rounded-3xl border border-pink-300/15 bg-gradient-to-br from-pink-500/15 to-purple-500/10 ${compact ? 'my-2 p-6' : 'mt-16 p-7 md:p-9'}`}><div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-pink-400/20 blur-3xl" /><p className="relative text-xs font-bold uppercase tracking-[0.22em] text-pink-200/75">Need a second opinion?</p><h2 className="relative mt-3 text-2xl font-bold text-white">Turn the situation into a send-ready reply.</h2><p className="relative mt-3 max-w-xl text-sm leading-6 text-white/50">Rizz Master helps you find the right words without losing your personality.</p><div className="relative mt-6 flex flex-col gap-3 sm:flex-row"><PlayStoreButton /><button onClick={() => navigate(MARKETING_HOME_PATH)} className="rounded-2xl px-5 py-3.5 text-sm font-bold text-white/60 transition-colors hover:text-white">Explore Rizz Master &#8594;</button></div></div>;
+const WebArticleCta = () => (
+  <a href="/" className="mt-8 inline-flex rounded-full bg-pink-500 px-6 py-3 text-sm font-bold text-white hover:bg-pink-400">
+    Try Rizz Master free
+  </a>
+);
+
+const ArticleCta: React.FC<{ navigate: (path: string) => void; compact?: boolean; webOnly?: boolean }> = ({ navigate, compact = false, webOnly }) => webOnly ? <WebArticleCta /> : <div className={`relative overflow-hidden rounded-3xl border border-pink-300/15 bg-gradient-to-br from-pink-500/15 to-purple-500/10 ${compact ? 'my-2 p-6' : 'mt-16 p-7 md:p-9'}`}><div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-pink-400/20 blur-3xl" /><p className="relative text-xs font-bold uppercase tracking-[0.22em] text-pink-200/75">Need a second opinion?</p><h2 className="relative mt-3 text-2xl font-bold text-white">Turn the situation into a send-ready reply.</h2><p className="relative mt-3 max-w-xl text-sm leading-6 text-white/50">Rizz Master helps you find the right words without losing your personality.</p><div className="relative mt-6 flex flex-col gap-3 sm:flex-row"><PlayStoreButton /><button onClick={() => navigate(MARKETING_HOME_PATH)} className="rounded-2xl px-5 py-3.5 text-sm font-bold text-white/60 transition-colors hover:text-white">Explore Rizz Master &#8594;</button></div></div>;
 
 const LegalPage: React.FC<{ kind: MarketingLegalPageKey; navigate: (path: string) => void }> = ({ kind, navigate }) => {
   const content = MARKETING_LEGAL_PAGES[kind];
@@ -1276,7 +1283,7 @@ const MarketingSite: React.FC = () => {
     }, 0);
   };
 
-  return <div className="marketing-site min-h-screen overflow-x-hidden bg-[#050407] text-white"><MarketingNav navigate={navigate} />{route.kind === 'home' ? <HomePage navigate={navigate} /> : route.kind === 'rizzline' ? <><Suspense fallback={<main className="marketing-container py-12" aria-busy="true"><h1 className="text-4xl font-bold">Pickup lines for every vibe.</h1><p className="mt-4">Loading Rizzline…</p></main>}><RizzlinePage /></Suspense><MarketingFooter navigate={navigate} /></> : route.kind === 'blog' ? <BlogIndexPage navigate={navigate} /> : article ? <ArticlePage post={article} navigate={navigate} /> : route.kind === 'privacy' || route.kind === 'terms' || route.kind === 'support' ? <LegalPage kind={route.kind} navigate={navigate} /> : <><NotFoundPage navigate={navigate} /><MarketingFooter navigate={navigate} /></>}</div>;
+  return <div className="marketing-site min-h-screen overflow-x-hidden bg-[#050407] text-white"><MarketingNav navigate={navigate} webOnly={article?.webOnly} />{route.kind === 'home' ? <HomePage navigate={navigate} /> : route.kind === 'rizzline' ? <><Suspense fallback={<main className="marketing-container py-12" aria-busy="true"><h1 className="text-4xl font-bold">Pickup lines for every vibe.</h1><p className="mt-4">Loading Rizzline…</p></main>}><RizzlinePage /></Suspense><MarketingFooter navigate={navigate} /></> : route.kind === 'blog' ? <BlogIndexPage navigate={navigate} /> : article ? <ArticlePage post={article} navigate={navigate} /> : route.kind === 'privacy' || route.kind === 'terms' || route.kind === 'support' ? <LegalPage kind={route.kind} navigate={navigate} /> : <><NotFoundPage navigate={navigate} /><MarketingFooter navigate={navigate} /></>}</div>;
 };
 
 export default MarketingSite;

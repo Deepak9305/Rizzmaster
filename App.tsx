@@ -9,6 +9,7 @@ import { InputMode, RizzResponse, BioResponse, SavedItem, UserProfile, RizzOrBio
 import { supabase } from './services/supabaseClient';
 import RizzCard from './components/RizzCard';
 import Footer from './components/Footer';
+import WebHomeGuide from './components/WebHomeGuide';
 import { createDodoPortalSession } from './services/dodoBillingService';
 import { AuthService } from './services/authService';
 import { Capacitor } from '@capacitor/core';
@@ -2851,7 +2852,10 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
             </div>
           </div>
         ) : (!session && !isGuest) ? (
-          <LoginPage onGuestEntry={() => { setLoginReason(undefined); handleGuestEntry(); }} reason={loginReason} />
+          <>
+            <LoginPage onGuestEntry={() => { setLoginReason(undefined); handleGuestEntry(); }} reason={loginReason} />
+            {IS_WEB_PLATFORM && <WebHomeGuide onPremium={handleOpenPremium} />}
+          </>
         ) : !profile ? (
           <div className="min-h-screen flex flex-col items-center justify-center text-white p-4 bg-black safe-top safe-bottom">
             <div className="absolute inset-0 bg-rose-900/5 blur-[100px] pointer-events-none" />
@@ -3277,6 +3281,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
                 </section>
               </div>
 
+              {IS_WEB_PLATFORM && <WebHomeGuide onPremium={handleOpenPremium} isPremium={profile.is_premium} />}
               <Footer
                 className="web-app-footer mt-2 md:mt-4"
                 onNavigate={handleViewNavigation}

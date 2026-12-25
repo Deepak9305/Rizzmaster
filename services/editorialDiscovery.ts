@@ -32,6 +32,10 @@ const TOPIC_GROUPS = [
   ['how-to-stop-overthinking-while-dating', 'how-to-tell-if-someone-is-losing-interest-without-overthinking', 'how-to-handle-jealousy-in-a-new-relationship', 'signs-texting-conversation-becoming-one-sided']
 ];
 
-export const getRelatedGuideSlugs = (slug: string): string[] =>
-  [...new Set(TOPIC_GROUPS.filter(group => group.includes(slug)).flat())]
+export const getRelatedGuideSlugs = (slug: string): string[] => {
+  if (slug === 'is-rizz-master-premium-worth-it') {
+    return ['how-to-ask-someone-out-over-text', 'how-to-tell-if-someone-is-flirting-over-text', 'follow-up-after-awkward-first-date'];
+  }
+  return [...new Set(TOPIC_GROUPS.filter(group => group.includes(slug)).flat())]
     .filter(candidate => candidate !== slug);
+};
