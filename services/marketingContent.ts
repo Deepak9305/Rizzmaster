@@ -55,6 +55,92 @@ export interface BlogPost {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    slug: 'why-get-rizz-master-premium',
+    webOnly: true,
+    title: 'Why You Should Get RizzMaster.online Premium',
+    seoTitle: 'Why Get Premium on RizzMaster.online?',
+    description: 'See how Rizz Master Premium helps you turn a dating profile detail into an opener, plan a second date, and save three custom coaching styles.',
+    excerpt: 'Premium is most useful when you want to keep a conversation going after the first good reply. Try a different tone, ask a coach for a second opinion, and save the instructions that make the answer sound like you.',
+    date: '2026-12-26',
+    updatedAt: '2026-12-26',
+    readingTime: '4 min read',
+    category: 'Product Guides',
+    author: 'amelia',
+    keywords: ['why get Rizz Master Premium', 'RizzMaster.online Premium', 'Rizz Master Premium benefits', 'AI dating coach', 'custom dating coach personas', 'dating reply styles'],
+    image: '/blog/rizzmaster-premium-bookstore.jpg',
+    imageWebp: '/blog/rizzmaster-premium-bookstore.webp',
+    imageAlt: 'Two people smiling as they browse the shelves together in a bookstore.',
+    imageCaption: 'A detail from someone’s profile can give you a first message and an idea for a date.',
+    faqs: [
+      { question: 'What does Rizz Master Premium unlock on the web?', answer: 'You get unlimited generations for chat replies, screenshot requests, profile bios and Rizz AI Coach, subject to fair-use and service limits. Premium also unlocks every reply and bio style, all four Coach personas and space for three custom personas.' },
+      { question: 'Can I try a custom persona for free?', answer: 'Yes. Open Rizz AI, select the expert menu and choose + Persona. The free plan lets you keep one custom persona. Premium lets you keep three.' },
+      { question: 'Where can I see my local price?', answer: 'Choose See my price on RizzMaster.online. The weekly and monthly prices depend on your country. Check the final total and renewal terms at checkout.' }
+    ],
+    sections: [
+      {
+        heading: 'Turn a profile detail into a first date',
+        paragraphs: [
+          'Someone’s dating profile says, “I judge books by their covers and people by their bookmarks.” You’ve got a train ticket tucked into the novel you’re reading. Do you admit that right away or ask what they use?',
+          'Open Chat Reply and paste their line. Add the train ticket detail and tell Rizz Master you want a short opener. You might send “I’m using a train ticket. How much trouble am I in?”',
+          'They reply, “Depends. Where were you going?” Now you’ve got a choice. You could tell the story of the trip or ask them to pick a book for your next one. Premium lets you work through both ideas and keep going when they reply again.'
+        ]
+      },
+      {
+        heading: 'Try the same invitation in three different moods',
+        paragraphs: [
+          'You’ve been trading book recommendations for a few days. You want to meet on Saturday. Type “Ask them to meet me at the bookstore on Saturday afternoon. We’ve been joking about my train ticket bookmark.”',
+          'Premium unlocks Romantic, Intellectual and Savage in Chat Reply. Try the same request with each style. These examples show how the invitation can change while the plan stays clear.'
+        ],
+        bullets: [
+          'Romantic: “I’d love to see which book you’d pick for me. Want to meet at the bookstore Saturday afternoon?”',
+          'Intellectual: “I have a theory that you can tell a lot about someone by the book they pick for you. Want to test it at the bookstore Saturday afternoon?”',
+          'Savage: “You’ve had a lot to say about my bookmark. Let’s see if your taste in books holds up. Bookstore Saturday afternoon?”'
+        ]
+      },
+      {
+        heading: 'Get a second opinion when the answer is vague',
+        paragraphs: [
+          'They say, “Saturday might be tricky. I’ll let you know.” You could spend the evening wondering whether they’re interested. A better question for Rizz AI Coach is “How do I leave the invitation open without keeping my whole Saturday free?”',
+          'Elite Wingman and Bestie are available free. Premium adds Roast Master for a blunt read and Chaotic for a more playful take. If you’ve drafted a long explanation about your schedule, ask Roast Master which sentence you can cut.',
+          'The answer you send might be as simple as “No worries. Let me know by Friday so I can plan my weekend.” You’ve given them room to decide and kept your own plans open.'
+        ]
+      },
+      {
+        heading: 'Save three coaches for the moments you overthink',
+        paragraphs: [
+          'On Friday they confirm. At the bookstore you each pick a mystery for the other person and agree to read the first chapter that night. The next morning you want to ask them out again without sending a paragraph.',
+          'With the Second Date persona, you could ask for a message like “I’m already suspicious of the narrator. Want to compare theories over coffee Sunday at 11?”',
+          'Open Rizz AI, tap the expert menu and choose + Persona. Give your coach a name and a clear instruction. You can save one custom persona for free and three with Premium. Here are three you could keep ready.'
+        ],
+        bullets: [
+          'Second Date: “Help me invite them out again. Use one detail from our last date, suggest a time and keep it to two sentences.”',
+          'Short Replies: “Keep my meaning and cut the extra explanation. Use everyday words and no emojis.”',
+          'Clear Plans: “Help me ask for a specific time. If they can’t make it, leave the next suggestion to them.”'
+        ],
+        image: '/blog/rizzmaster-premium-second-date.jpg',
+        imageWebp: '/blog/rizzmaster-premium-second-date.webp',
+        imageAlt: 'The Rizz AI New Persona form filled in with the name Second Date and instructions for a short invitation.',
+        imageCaption: 'The Second Date persona gives your coach a reusable instruction for follow-up messages.'
+      },
+      {
+        heading: 'Use the same details to improve your bio',
+        paragraphs: [
+          'If your profile says “I love reading and traveling,” give Profile Bio the detail about the train ticket too. Try the Premium Mysterious and Direct styles to see which sounds closer to you.',
+          'A direct version could be “I collect train tickets as bookmarks. Pick a book for me and I’ll plan our first date.” Now someone who likes books has an easy way to start a conversation.',
+          'Premium lets you try a few versions alongside your usual replies. On a free day, one screenshot and one text request would already use all three credits.'
+        ]
+      },
+      {
+        heading: 'Choose a plan around how often you use it',
+        paragraphs: [
+          'If you’re updating your profile and want help with a few active conversations, start with a week. If you keep coming back to your saved coaches, compare the monthly price with four weekly payments.',
+          'The standard web prices are $4.99 per week and $15.99 per month in US dollars. Purchasing Power Parity pricing offers up to 50% off in eligible countries. Check your local price before subscribing. Both plans renew automatically and you can cancel in the billing portal.',
+          'Try the Second Date instructions above with a conversation of your own. If you find yourself wanting another coach for a different situation, you’ll have a concrete reason to upgrade.'
+        ]
+      }
+    ]
+  },
+  {
     slug: 'is-rizz-master-premium-worth-it',
     webOnly: true,
     title: 'Is Rizz Master Premium Worth It?',
