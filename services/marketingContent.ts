@@ -67,10 +67,10 @@ export const BLOG_POSTS: BlogPost[] = [
     category: 'Product Guides',
     author: 'jake',
     keywords: ['is Rizz Master Premium worth it', 'Rizz Master free vs premium', 'Rizz Master pricing', 'Rizz Master web credits', 'AI dating assistant'],
-    image: '/blog/rizz-master-premium-replies.jpg',
-    imageWebp: '/blog/rizz-master-premium-replies.webp',
-    imageAlt: 'Rizz Master shows Tease, Smooth and Chaotic replies to a pool rematch invitation, with two credits left.',
-    imageCaption: 'An illustrative conversation in the web tool. One text request gives you all three replies.',
+    image: '/blog/rizz-master-pool-rematch.jpg',
+    imageWebp: '/blog/rizz-master-pool-rematch.webp',
+    imageAlt: 'Three Rizz Master replies to a pool rematch invitation, each suggesting Friday at 8.',
+    imageCaption: 'One Chat Reply request with Short selected gives you all three options.',
     faqs: [
       { question: 'Can I try Rizz Master without paying?', answer: 'Yes. Choose Continue as Guest on the web and try three daily credits. You need an account to subscribe.' },
       { question: 'Do I pay a credit for each reply?', answer: 'No. One text request costs one credit and returns a set of three replies. A screenshot request costs two credits.' },
@@ -80,19 +80,19 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         heading: 'Start with one message',
         paragraphs: [
-          'You played pool together last night. This morning your phone lights up. “I want a rematch. When are you free?” You know you want to see them again. You’re deciding whether to tease them about losing or just pick a time.',
-          'Enter the message in Chat Reply and add the detail about pool. One credit buys the whole set of suggestions. Here’s how three different replies could sound.'
+          'A message like “When are you free?” needs a real answer. Give Rizz Master the time that works for you and a detail from the date so it can write a reply you could actually send.',
+          'Here’s what we entered in Chat Reply with Short selected. “My date texted ‘I want a rematch. When are you free?’ We played pool last night. I want to say Friday at 8 and flirt a little.” One credit gave us these three replies.'
         ],
         bullets: [
-          'Tease: “You’re already planning the rematch? I knew losing at pool would keep you up.”',
-          'Smooth: “I want to see you again too. How about Friday at eight?”',
-          'Chaotic: “The pool table has filed a formal complaint. It wants us back on Friday.”'
+          'Tease: “Friday at 8 works, but I’m warning you, I’ll be aiming for more than just the eight ball.”',
+          'Smooth: “Friday at 8 it is. I’ll let you win the first game just to see that smile again.”',
+          'Chaotic: “Friday 8pm, same table, but loser buys drinks. I plan on staying thirsty.”'
         ]
       },
       {
         heading: 'What three free credits buy',
         paragraphs: [
-          'The Smooth reply answers the question. If you like the joke in Tease, borrow it and add your own availability. “You’re already planning the rematch? Friday at eight works for me.” You still have two credits left.',
+          'All three replies settle the time. If you like the compliment in Smooth but wouldn’t offer to lose on purpose, try “Friday at 8 it is. I’m looking forward to seeing that smile again.” You still have two credits left.',
           'Now imagine the invitation came after a long exchange about who gets to pick the next spot. A screenshot lets you include that history without retyping it. That costs two credits, leaving one for a text follow-up.',
           'Your three web credits reset at midnight UTC. You can spend them on three text requests, or on one screenshot and one text request. A text request for a bio or a Coach response also uses one credit.'
         ]
