@@ -658,8 +658,14 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     } as UserProfile;
     profileRef.current = guestProfile;
     setProfile(guestProfile);
+    if (IS_WEB_PLATFORM) window.scrollTo(0, 0);
     showToast(`Entered Guest Mode! ⚡ (${guestCredits} Credits)`, "info");
   }, [showToast]);
+
+  const enterAsGuest = () => {
+    setLoginReason(undefined);
+    handleGuestEntry();
+  };
 
   const handleExitGuestMode = useCallback(() => {
     IAPService.clearUser();
@@ -2853,8 +2859,8 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
           </div>
         ) : (!session && !isGuest) ? (
           <>
-            <LoginPage onGuestEntry={() => { setLoginReason(undefined); handleGuestEntry(); }} reason={loginReason} />
-            {IS_WEB_PLATFORM && <WebHomeGuide onPremium={handleOpenPremium} />}
+            <LoginPage onGuestEntry={enterAsGuest} reason={loginReason} />
+            {IS_WEB_PLATFORM && <WebHomeGuide onPremium={handleOpenPremium} onTryGuest={enterAsGuest} />}
           </>
         ) : !profile ? (
           <div className="min-h-screen flex flex-col items-center justify-center text-white p-4 bg-black safe-top safe-bottom">
@@ -3281,7 +3287,16 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
                 </section>
               </div>
 
-              {IS_WEB_PLATFORM && <WebHomeGuide onPremium={handleOpenPremium} isPremium={profile.is_premium} />}
+              {IS_WEB_PLATFORM && (
+                <WebHomeGuide
+                  onPremium={handleOpenPremium}
+                  isPremium={profile.is_premium}
+                  onReturnToTool={() => {
+                    textareaRef.current?.scrollIntoView({ block: 'center' });
+                    textareaRef.current?.focus({ preventScroll: true });
+                  }}
+                />
+              )}
               <Footer
                 className="web-app-footer mt-2 md:mt-4"
                 onNavigate={handleViewNavigation}

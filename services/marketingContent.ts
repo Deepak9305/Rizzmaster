@@ -55,6 +55,89 @@ export interface BlogPost {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    slug: 'what-is-rizz-master',
+    webOnly: true,
+    title: 'What Is Rizz Master and Why Do People Use It?',
+    seoTitle: 'What Is Rizz Master? AI Dating Replies, Bios and Coaching',
+    description: 'See how Rizz Master writes three dating replies from a text or screenshot, turns personal details into a profile bio and helps you plan a follow-up.',
+    excerpt: 'You know you want to see them again. How do you say that without sounding like you’re booking a dentist appointment? Here’s how Rizz Master handles that text and three other dating dilemmas.',
+    date: '2026-12-27',
+    updatedAt: '2026-12-27',
+    readingTime: '4 min read',
+    category: 'Product Guides',
+    author: 'jake',
+    keywords: ['what is Rizz Master', 'how to use Rizz Master', 'AI dating assistant', 'dating text replies', 'dating profile bio generator', 'AI dating coach'],
+    image: '/blog/rizz-master-features.jpg',
+    imageWebp: '/blog/rizz-master-features.webp',
+    imageAlt: 'A woman reading a message on her phone by a window at dusk.',
+    imageCaption: 'Sometimes you know exactly what you want to say until you start typing.',
+    faqs: [
+      { question: 'What does Rizz Master do?', answer: 'Rizz Master is an AI dating assistant. Chat Reply drafts three responses to a message or screenshot. Profile Bio writes a dating profile from your details. Rizz AI Coach helps you think through what to do next.' },
+      { question: 'Can I use Rizz Master without signing in?', answer: 'Yes. Choose Continue as Guest on RizzMaster.online to try the free web tools with three daily credits.' },
+      { question: 'How many credits does a screenshot cost?', answer: 'A screenshot request costs two credits, including any context you type alongside it. A text request costs one credit.' }
+    ],
+    sections: [
+      {
+        heading: 'What do you text back when you like them?',
+        paragraphs: [
+          '“So when am I seeing you again?” You type “Friday at 7 works.” You delete it. You try “I was hoping you’d ask.” Now you’ve said everything except when you’re free.',
+          'Rizz Master is an AI dating assistant for moments like this. You can try three ways to answer a text, show it a screenshot, write a dating bio or ask a coach for advice. We tested all four on RizzMaster.online with sample conversations. The quotes below came from those tests.',
+          'For this one, we opened Chat Reply and typed “We went bowling last night. I lost by one point. They just texted ‘So when am I seeing you again?’ I’m free Friday at 7.” We left the vibe unselected and chose Medium. One tap on Get Rizz gave us all three replies.'
+        ],
+        bullets: [
+          'Tease: “Careful, I might beat you by two next time. But Friday at 7 works, I’ll even let you pick the bowling shoes.”',
+          'Smooth: “Friday at 7 it is. I’ve been thinking about that rematch, and you. Let’s make it worth the wait.”',
+          'Chaotic: “Friday 7? Perfect. I’ll bring my lucky ball and a smug grin. You’re going down, again.”'
+        ],
+        image: '/blog/rizz-master-bowling-replies.jpg',
+        imageWebp: '/blog/rizz-master-bowling-replies.webp',
+        imageAlt: 'Rizz Master Chat Reply showing the bowling conversation and three suggested replies for Friday at 7.',
+        imageCaption: 'The same text gets a playful challenge, a direct flirt and a little trash talk.'
+      },
+      {
+        heading: 'Which reply would you actually send?',
+        paragraphs: [
+          'I’d borrow the challenge from Tease and the confession from Smooth. The joke about winning by two lands because you lost by one. And “I’ve been thinking about you” tells them why you’re looking forward to Friday.',
+          'My edit would be “Friday at 7? I’ve been thinking about you. And I’m beating you by two this time.”',
+          'One detail worth catching before you hit send. Chaotic says “again,” which would mean you won last night. If you like that version, just cut the last word.'
+        ]
+      },
+      {
+        heading: 'When the last text makes sense only with a screenshot',
+        paragraphs: [
+          '“Then come over and say it.” If you paste that line alone, the tool has to guess what “it” means. In our test chat, you’ve saved Sam the last cinnamon roll. Sam calls you their favorite person. You say you’d love to hear that in person, and Sam invites you over.',
+          'In Chat Reply, choose Gallery and upload the part of the conversation that matters. Crop out names and other private details first. We added “I want to see them but I can’t tonight. I’m free tomorrow morning.”',
+          'Tease opened with “You had me at ‘favorite person’, but I’m holding you to saying it to my face tomorrow.” That callback came from the screenshot. The timing came from the extra sentence we typed.',
+          'The draft went on to offer coffee and asked Sam to come over instead. I’d keep the callback and make the plan clear. “I can’t tonight, but I can come by tomorrow morning. I’ll bring the cinnamon roll if you say it again.”'
+        ]
+      },
+      {
+        heading: 'Give someone a reason to message you first',
+        paragraphs: [
+          'If your bio says you love food, music and animals, someone who likes all three still has to think of a question. Give them a detail they can tease you about.',
+          'We opened Profile Bio and typed “I bake cinnamon rolls on Sundays, go to small gigs, and always take the long way home to pet the neighborhood cats. Write a short dating bio.”',
+          'The opening came back as “I bake cinnamon rolls on Sundays, chase small gigs, and take the long way home to pet every cat in sight.” Now someone can ask which cat gets the longest visit or whether you take requests for Sunday breakfast.',
+          'The last line mentioned vinyl. If you don’t own a record player, leave it out. A good bio starts a conversation you’ll enjoy having.'
+        ]
+      },
+      {
+        heading: 'Ask Rizz AI Coach when you’re unsure what to do next',
+        paragraphs: [
+          'Sometimes you already have the words. You just want to know whether it’s too soon to send them. We opened Rizz AI and asked Elite Wingman what to do after a date where both people wanted to meet again but nobody picked a day.',
+          'The coach suggested asking now and offered “Friday same time, but this time I’m picking the spot.” That’s a good fit if they picked the first place. If you’re still figuring out their schedule, try “I’d love to see you again. Are you free Friday evening?”',
+          'For a more useful answer, tell the coach what’s holding you back. “I want to see them again, but they work late on Fridays. How do I ask without putting them on the spot?” gives it a real problem to solve.'
+        ]
+      },
+      {
+        heading: 'What can you try with three free daily credits?',
+        paragraphs: [
+          'Choose Continue as Guest on RizzMaster.online. A text request costs one credit, so you can draft a reply, write a bio and ask the coach a question on the same day. All three Chat Reply suggestions come with that single request.',
+          'If you’re working from a screenshot, use two credits for the image and save the third for a follow-up question. You could ask the coach which reply makes it clearest that you want to see them again.'
+        ]
+      }
+    ]
+  },
+  {
     slug: 'why-get-rizz-master-premium',
     webOnly: true,
     title: 'Why You Should Get RizzMaster.online Premium',

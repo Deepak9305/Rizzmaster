@@ -33,8 +33,11 @@ const TOPIC_GROUPS = [
 ];
 
 export const getRelatedGuideSlugs = (slug: string): string[] => {
-  if (slug === 'why-get-rizz-master-premium') {
+  if (slug === 'what-is-rizz-master') {
     return ['is-rizz-master-premium-worth-it', 'what-to-text-after-a-first-date', 'best-dating-app-bio-ideas-for-guys'];
+  }
+  if (slug === 'why-get-rizz-master-premium') {
+    return ['what-is-rizz-master', 'is-rizz-master-premium-worth-it', 'what-to-text-after-a-first-date'];
   }
   if (slug === 'is-rizz-master-premium-worth-it') {
     return ['why-get-rizz-master-premium', 'how-to-ask-someone-out-over-text', 'how-to-tell-if-someone-is-flirting-over-text'];
