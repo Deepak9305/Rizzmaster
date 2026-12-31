@@ -9,6 +9,7 @@ const CACHE_MS = 55 * 60_000;
 const RETRY_MS = 30_000;
 const LOAD_TIMEOUT_MS = 90_000;
 const HOST_RETURN_GRACE_MS = 5000;
+const HOST_FOCUS_RECHECK_MS = 80;
 
 /** Owns one native interstitial. SDK callbacks alone advance the schedule. */
 export function startAndroidInterstitial(adId: string, canPreload: () => boolean, onPresenting?: (active: boolean) => void) {
@@ -16,7 +17,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   let foreground = false;
   let listenersReady = false;
   let loading: { revision: number } | null = null;
-  let onLoadSettled: (() => void) | undefined;
+  let pendingBreak: { check: () => Promise<void>; cancel: () => void } | undefined;
   let allowLoadEvents = true;
   let loadTimer: ReturnType<typeof setTimeout> | undefined;
   let cached: { adUnitId: string; expiresAt: number } | null = null;
@@ -34,7 +35,8 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
 
   const refresh = () => {
     clearTimeout(timer);
-    if (!listenersReady || !ready() || !canPreload() || loading || presentation || AdMobService.isRewardVideoShowing) return;
+    if (!listenersReady || !ready() || loading || presentation || skipGenerationAfterReward ||
+        AdMobService.isRewardVideoShowing || !canPreload()) return;
     const now = Date.now();
     if (cached && cached.expiresAt > now) return;
     if (cached) {
@@ -83,10 +85,8 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
       retryAt = Date.now() + RETRY_MS;
       recordAdEvent('interstitial.load-failed', code);
     }
-    const wake = onLoadSettled;
-    onLoadSettled = undefined;
     refresh();
-    wake?.();
+    void pendingBreak?.check();
   };
 
   const confirmShown = () => {
@@ -161,7 +161,10 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     })),
     observe(AdMob.addListener(InterstitialAdPluginEvents.Dismissed, () => finish(false))),
     observe(AdMob.addListener(InterstitialAdPluginEvents.FailedToShow, error => finish(true, error?.code))),
-    observe(AdMob.addListener(RewardAdPluginEvents.Dismissed, () => { skipGenerationAfterReward = true; })),
+    observe(AdMob.addListener(RewardAdPluginEvents.Dismissed, () => {
+      pendingBreak?.cancel();
+      skipGenerationAfterReward = true;
+    })),
   ]).then(() => { listenersReady = true; refresh(); }).catch(() => {
     recordAdEvent('interstitial.listener-failed');
   });
@@ -179,7 +182,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     foreground = active;
     if (!active) {
       interactiveSince = null;
-      onLoadSettled = undefined;
+      pendingBreak?.cancel();
     }
     else if (presentation) scheduleHostCheck();
     refresh();
@@ -188,7 +191,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     if (!AdMobService.canRequestAds || AdMobService.privacyOptionsInProgress) {
       ++consentRevision;
       cached = null;
-      onLoadSettled = undefined;
+      pendingBreak?.cancel();
     }
     refresh();
   });
@@ -196,17 +199,40 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
   return {
     refresh,
     isPresenting: () => presentation !== null,
-    // Only observe a load already in flight. React owns the response deadline
-    // and rechecks the account, screen and interaction state before any show.
-    watchPendingLoad(wake: () => void) {
-      if (!loading || !ready() || skipGenerationAfterReward || presentation || AdMobService.isRewardVideoShowing) return;
-      onLoadSettled = wake;
-      return () => { if (onLoadSettled === wake) onLoadSettled = undefined; };
+    // A visible WebView can precede Android window focus. Keep the creative
+    // cached until the host is ready, within React's original response window.
+    watchPendingAd(wake: () => void) {
+      if (!ready() || skipGenerationAfterReward || presentation || AdMobService.isRewardVideoShowing) return;
+      if (!loading && (!cached || !SimpleAds.state.presentationRecovery)) return;
+      pendingBreak?.cancel();
+      let focusTimer: ReturnType<typeof setTimeout> | undefined;
+      const cancel = () => {
+        clearTimeout(focusTimer);
+        if (pendingBreak === wait) pendingBreak = undefined;
+      };
+      const check = async () => {
+        if (pendingBreak !== wait || loading || !ready()) return;
+        if (cached && SimpleAds.state.presentationRecovery) {
+          const interactive = await SimpleAds.isAdHostInteractive().catch(() => false);
+          if (pendingBreak !== wait || !ready()) return;
+          if (!interactive) {
+            focusTimer = setTimeout(check, HOST_FOCUS_RECHECK_MS);
+            return;
+          }
+        }
+        cancel();
+        wake();
+      };
+      const wait = { check, cancel };
+      pendingBreak = wait;
+      if (!loading) void check();
+      return cancel;
     },
     onGenerationCompleted(onShown?: () => void) {
       if (skipGenerationAfterReward) {
         skipGenerationAfterReward = false;
         if (onShown) recordAdEvent('interstitial.skipped', 'after-reward');
+        refresh();
         return;
       }
       if (!onShown) return;
@@ -238,7 +264,7 @@ export function startAndroidInterstitial(adId: string, canPreload: () => boolean
     },
     stop() {
       stopped = true;
-      onLoadSettled = undefined;
+      pendingBreak?.cancel();
       clearTimeout(timer);
       clearTimeout(loadTimer);
       clearTimeout(returnTimer);

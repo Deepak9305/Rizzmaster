@@ -35,6 +35,7 @@ interface RizzCoachProps {
     isPremium: boolean;
     onGoPremium?: () => void;
     onCreditsExhausted?: (requiredCredits?: 1 | 2) => void;
+    onGenerationStarted?: () => void;
     onGenerationCompleted?: (userId: string) => void;
     onOpenWebMenu?: () => void;
     onLoginRequired?: () => void;
@@ -286,7 +287,7 @@ const AuroraBackground = React.memo(({ colors }: { colors: any }) => (
     </div>
 ));
 
-const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits, onUpdateCredits, isPremium, onGoPremium, onCreditsExhausted, onGenerationCompleted, onOpenWebMenu, onLoginRequired, shadowNotes, onUpdateShadowNotes, customPersonas = [], onAddPersona, onEditPersona }) => {
+const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits, onUpdateCredits, isPremium, onGoPremium, onCreditsExhausted, onGenerationStarted, onGenerationCompleted, onOpenWebMenu, onLoginRequired, shadowNotes, onUpdateShadowNotes, customPersonas = [], onAddPersona, onEditPersona }) => {
     const { showToast } = useToast();
 
     // Dynamically scoped keys to prevent cross-account pollution on shared devices
@@ -412,7 +413,10 @@ const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits,
 
         const next = [...messages, userMsg];
         setMessages(next);
-        if (Capacitor.getPlatform() === 'android' && !isPremium) textareaRef.current?.blur();
+        if (Capacitor.getPlatform() === 'android' && !isPremium) {
+            textareaRef.current?.blur();
+            onGenerationStarted?.();
+        }
         if (textareaRef.current) textareaRef.current.value = '';
         setHasContent(false);
         setImage(null);
@@ -462,7 +466,7 @@ const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits,
         } finally {
             setLoading(false);
         }
-    }, [image, loading, isPremium, credits, messages, shadowNotes, onUpdateCredits, onUpdateShadowNotes, showToast, selectedVibe, customPersonas, onClose, onGoPremium, onCreditsExhausted, onLoginRequired]);
+    }, [image, loading, isPremium, credits, messages, shadowNotes, onUpdateCredits, onUpdateShadowNotes, showToast, selectedVibe, customPersonas, onClose, onGoPremium, onCreditsExhausted, onGenerationStarted, onGenerationCompleted, onLoginRequired, userId]);
 
     const handleImageUpload = useCallback(async () => {
         if (!canUseNativeCamera()) {

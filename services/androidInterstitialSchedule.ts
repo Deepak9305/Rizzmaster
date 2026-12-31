@@ -1,7 +1,8 @@
 const STORAGE_PREFIX = 'rizz_android_interstitial_v1';
 const FIRST_GENERATION = 3;
 const GENERATIONS_BETWEEN_ADS = 5;
-const PRELOAD_GENERATIONS = 2;
+const PRELOAD_GENERATIONS = 1;
+const ACTIVITY_WINDOW_MS = 60_000;
 
 export interface AndroidInterstitialState {
   utcDay: string;
@@ -61,8 +62,15 @@ export const readAndroidInterstitialState = (
   now: number = Date.now(),
 ): AndroidInterstitialState => parseState(readStoredValue(getStorageKey(identity)), getUtcDay(now));
 
-export const shouldPreloadAndroidInterstitial = ({ count, nextAdAt }: AndroidInterstitialState): boolean =>
-  nextAdAt === FIRST_GENERATION || count >= nextAdAt - PRELOAD_GENERATIONS;
+// A persisted count alone is not demand. Only warm the next ad while the
+// user is generating replies, including a fresh attempt at an overdue break.
+export const shouldPreloadAndroidInterstitial = (
+  { count, nextAdAt }: AndroidInterstitialState,
+  lastActivityAt: number | null,
+  now = Date.now(),
+): boolean =>
+  lastActivityAt !== null && now >= lastActivityAt && now - lastActivityAt < ACTIVITY_WINDOW_MS &&
+  count >= nextAdAt - PRELOAD_GENERATIONS;
 
 export const recordAndroidSuccessfulGeneration = (
   identity: string,

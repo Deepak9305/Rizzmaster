@@ -496,6 +496,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const webGenerationCountRef = useRef(IS_WEB_PLATFORM ? readEbookGenerationCount() : 0);
   const interstitialRef = useRef<ReturnType<typeof startAndroidInterstitial> | null>(null);
   const interstitialPreloadIdentity = useRef<string | null>(null);
+  const interstitialActivityAt = useRef<number | null>(null);
 
   // Splash State
   const [showSplash, setShowSplash] = useState(true);
@@ -523,6 +524,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     identity: string;
     view: 'HOME' | 'COACH';
     opportunity: AndroidInterstitialState;
+    hostReady?: boolean;
   } | null>(null);
   const deferredInterstitial = useRef<{ opportunity: AndroidInterstitialState; expiresAt: number } | null>(null);
   const [showCreditsExhaustedModal, setShowCreditsExhaustedModal] = useState(false);
@@ -569,11 +571,17 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const [personaName, setPersonaName] = useState('');
   const [personaInstruction, setPersonaInstruction] = useState('');
 
+  const beginAndroidGeneration = useCallback(() => {
+    interstitialActivityAt.current = Date.now();
+    interstitialRef.current?.refresh();
+  }, []);
+
   const recordAndroidGeneration = useCallback((identity: string, view: 'HOME' | 'COACH' = 'HOME') => {
     if (!IS_ANDROID_PLATFORM || stateRef.current.currentView !== view) return;
     const currentProfile = profileRef.current;
     if (!currentProfile || currentProfile.id !== identity || currentProfile.is_premium) return;
 
+    interstitialActivityAt.current = Date.now();
     setCompletedAndroidGeneration({ identity, view, opportunity: recordAndroidSuccessfulGeneration(identity) });
   }, []);
 
@@ -739,7 +747,11 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     if (!IS_ANDROID_PLATFORM || !canUseNativeAdMob()) return;
     const controller = startAndroidInterstitial(getAdId('INTERSTITIAL'), () => {
       const identity = interstitialPreloadIdentity.current;
-      return identity !== null && shouldPreloadAndroidInterstitial(readAndroidInterstitialState(identity));
+      const user = profileRef.current;
+      if (!identity || user?.id !== identity || user.is_premium) return false;
+      const state = readAndroidInterstitialState(identity);
+      if (user.credits <= 0 && state.count < state.nextAdAt) return false;
+      return shouldPreloadAndroidInterstitial(state, interstitialActivityAt.current);
     }, setInterstitialPresenting);
     interstitialRef.current = controller;
     return () => {
@@ -749,6 +761,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   }, []);
 
   useEffect(() => {
+    if (interstitialPreloadIdentity.current !== interstitialIdentity) interstitialActivityAt.current = null;
     interstitialPreloadIdentity.current = interstitialIdentity;
     interstitialRef.current?.refresh();
   }, [interstitialIdentity, interstitialUiBusy, completedAndroidGeneration]);
@@ -776,9 +789,9 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     // Allow a transient UI transition to finish only inside this response's
     // display window. Never interrupt a new interaction or a resumed session.
     const mayWait = due && !blocked && remaining > 0;
-    const stopWaiting = mayWait && !busy ? interstitialRef.current?.watchPendingLoad(() => {
+    const stopWaiting = mayWait && !busy && !completedAndroidGeneration.hostReady ? interstitialRef.current?.watchPendingAd(() => {
       if (deferredInterstitial.current?.opportunity !== opportunity) return;
-      setCompletedAndroidGeneration(previous => previous === completedAndroidGeneration ? { ...previous } : previous);
+      setCompletedAndroidGeneration(previous => previous === completedAndroidGeneration ? { ...previous, hostReady: true } : previous);
     }) : undefined;
     if (mayWait && (busy || stopWaiting)) {
       deferredInterstitial.current = { opportunity, expiresAt };
@@ -786,7 +799,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
         if (deferredInterstitial.current?.opportunity !== opportunity) return;
         deferredInterstitial.current = null;
         recordAdEvent('interstitial.opportunity');
-        recordAdEvent('interstitial.skipped', busy ? 'ui-busy' : 'load-pending');
+        recordAdEvent('interstitial.skipped', busy ? 'ui-busy' : 'ad-or-host-pending');
         interstitialRef.current?.onGenerationCompleted();
         clear();
       };
@@ -2480,7 +2493,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
 
     if (IS_ANDROID_PLATFORM && !currentProfile.is_premium) {
       textareaRef.current?.blur();
-      interstitialRef.current?.refresh();
+      beginAndroidGeneration();
     }
     loadingRef.current = true;
     setLoading(true);
@@ -2608,7 +2621,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
         await syncProfile().catch(() => null);
       }
     }
-  }, [showToast, handleCreditsExhausted, updateCredits, syncProfile, recordAndroidGeneration, webQuota]);
+  }, [showToast, handleCreditsExhausted, updateCredits, syncProfile, beginAndroidGeneration, recordAndroidGeneration, webQuota]);
 
   const isSaved = useCallback((content: string) => savedItems.some(item => item.content === content), [savedItems]);
   const clear = useCallback(() => {
@@ -2907,6 +2920,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
                 isPremium={profile?.is_premium || false}
                 onGoPremium={handleCoachGoPremium}
                 onCreditsExhausted={handleCreditsExhausted}
+                onGenerationStarted={beginAndroidGeneration}
                 onGenerationCompleted={recordAndroidCoachGeneration}
                 onOpenWebMenu={IS_WEB_PLATFORM && onNavigateToPath ? handleCoachOpenWebMenu : undefined}
                 onLoginRequired={handleCoachLoginRequired}

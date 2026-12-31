@@ -19,10 +19,14 @@ The historical sections below describe earlier app versions. Current delivery:
   are checked after load and resume. Restore or reposition an existing view
   before replacing a confirmed missing view. Load failures retry after 30 seconds
   while eligible; successful refresh remains SDK-owned.
-- Interstitials preload at startup, show at the third successful generation and
-  every five generations after an actual show, and preload two generations ahead
-  of subsequent opportunities. An in-flight preload may complete within the
-  same 350 ms response window as a UI transition. Interaction, navigation or
+- Interstitials preload one successful generation before each eligible break
+  (normally 2, 7, 12) and show at the third successful generation and every
+  five generations after an actual show. Opening the app alone never requests
+  an interstitial. Requests and retries require generation activity within the
+  past minute. A new submission rechecks demand, including overdue breaks.
+  A finishing load and Android focus recovery share the existing 350 ms
+  response window. On supported versions the host must be resumed and focused
+  before handing the ad to the SDK. Interaction, navigation or
   backgrounding cancels the wait. A missed opportunity stays due. A stale load
   cannot overwrite a newer native cache on upgraded APKs; older APKs serialize a
   still-pending native load. Late terminal callbacks from a recovered

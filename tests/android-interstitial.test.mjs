@@ -43,7 +43,7 @@ test('the App only defers a due interstitial within the same response and cancel
       readAndroidInterstitialState: () => opportunity, loading: !loadingAd || action === 'load-busy', interstitialUiBusy: false,
       deferredInterstitial: { current: null }, rewardedAdInProgressRef: { current: false }, isPrivacyFormOpen: false,
       interstitialRef: { current: {
-        watchPendingLoad(fn) {
+        watchPendingAd(fn) {
           if (!loadingAd) return;
           wake = fn;
           return () => { wake = undefined; };
@@ -91,7 +91,7 @@ test('a finishing native load wakes only the current opportunity and never auto-
   for (const action of ['ready', 'cancel', 'background', 'consent', 'stop']) {
     const s = await setup();
     let wakes = 0;
-    const cancel = s.controller.watchPendingLoad(() => wakes++);
+    const cancel = s.controller.watchPendingAd(() => wakes++);
     if (action === 'cancel') cancel();
     if (action === 'background') s.foreground(false);
     if (action === 'consent') { s.ads.canRequestAds = false; s.readiness(); }
@@ -287,35 +287,107 @@ test('load retries respect foreground and permission, and the next completion af
   s.controller.stop();
 });
 
-test('preloads at startup and again at 6 and 11, then shows at 3, 8 and 13 across rewarded top-ups', async () => {
+test('preloads at 2, 7 and 12, then shows at 3, 8 and 13 across rewarded top-ups', async () => {
   const identity = 'repeat-interstitial-user';
   const day = Date.UTC(2026, 11, 3);
   const current = () => readAndroidInterstitialState(identity, day);
-  const s = await setup({ canPreload: () => shouldPreloadAndroidInterstitial(current()) });
+  let activity = null;
+  const s = await setup({ recovery: true, canPreload: () => shouldPreloadAndroidInterstitial(current(), activity, day) });
+  s.setHostInteractive(true);
   const loads = () => s.calls.filter(([action]) => action === 'load').length;
   const shows = () => s.calls.filter(([action]) => action === 'show').length;
   const displayedAt = [];
-  assert.equal(loads(), 1);
-  await s.load();
+  assert.equal(loads(), 0);
 
   for (let generation = 1; generation <= 13; generation++) {
     if (generation === 6 || generation === 11) s.emit('rewardDismissed');
+    activity = day;
     const opportunity = recordAndroidSuccessfulGeneration(identity, day);
     const priorShows = shows();
     s.controller.refresh();
-    s.controller.onGenerationCompleted(generation >= opportunity.nextAdAt
-      ? () => recordAndroidInterstitialShown(identity, opportunity, day)
-      : undefined);
+    if (generation >= opportunity.nextAdAt) {
+      const show = () => s.controller.onGenerationCompleted(() => recordAndroidInterstitialShown(identity, opportunity, day));
+      const stopWaiting = s.controller.watchPendingAd(show);
+      if (!stopWaiting) show();
+      await flush();
+      stopWaiting?.();
+    } else {
+      s.controller.onGenerationCompleted();
+    }
     if (shows() > priorShows) {
       displayedAt.push(generation);
       s.emit('shown');
       s.emit('dismissed');
     }
-    assert.equal(loads(), generation >= 11 ? 3 : generation >= 6 ? 2 : 1);
-    if (generation === 6 || generation === 11) await s.load();
+    assert.equal(loads(), [2, 7, 12].filter(count => count <= generation).length);
+    if ([2, 7, 12].includes(generation)) await s.load();
   }
   assert.deepEqual(displayedAt, [3, 8, 13]);
   s.controller.stop();
+});
+
+test('a returning user with an overdue counter needs fresh activity before requesting', async () => {
+  const state = { count: 4, nextAdAt: 3 };
+  let activity = null, now = 1000;
+  const s = await setup({ canPreload: () => shouldPreloadAndroidInterstitial(state, activity, now) });
+  s.foreground(false);
+  s.foreground(true);
+  assert.equal(s.calls.length, 0);
+  activity = now;
+  s.controller.refresh();
+  assert.equal(s.calls.length, 1);
+  await s.failLoad();
+  s.foreground(false);
+  now += 60_000;
+  await s.advance(60_000);
+  s.foreground(true);
+  assert.equal(s.calls.length, 1);
+  activity = now;
+  s.controller.refresh();
+  assert.equal(s.calls.length, 2);
+  s.controller.stop();
+});
+
+test('Android focus can return during the same break without consuming a second ad', async () => {
+  for (const inFlight of [true, false]) {
+    const s = await setup({ recovery: true });
+    if (!inFlight) await s.load();
+    let wakes = 0;
+    const cancel = s.controller.watchPendingAd(() => wakes++);
+    if (inFlight) await s.load();
+    await flush();
+    assert.equal(wakes, 0);
+    s.setHostInteractive(true);
+    await s.advance(80);
+    assert.equal(wakes, 1);
+    cancel();
+    assert.equal(s.calls.length, 1);
+    s.controller.onGenerationCompleted(() => {});
+    assert.deepEqual(s.calls, [['load', 'production-id'], ['show', 'sdk-id']]);
+    s.controller.stop();
+  }
+});
+
+test('leaving a break during focus recovery keeps the ad for the next generation', async () => {
+  for (const reason of ['interaction', 'background', 'timeout']) {
+    const s = await setup({ recovery: true });
+    await s.load();
+    const cancel = s.controller.watchPendingAd(() => assert.fail('stale opportunity'));
+    if (reason === 'timeout') await s.advance(350);
+    if (reason === 'background') s.foreground(false);
+    else cancel();
+    s.setHostInteractive(true);
+    s.foreground(true);
+    await s.advance(1000);
+    assert.equal(s.calls.length, 1);
+    let ready = false;
+    s.controller.watchPendingAd(() => { ready = true; });
+    await flush();
+    assert.ok(ready);
+    s.controller.onGenerationCompleted(() => {});
+    assert.deepEqual(s.calls, [['load', 'production-id'], ['show', 'sdk-id']]);
+    s.controller.stop();
+  }
 });
 
 test('an unused cache does not request a replacement until the app next checks eligibility', async () => {
