@@ -6,6 +6,20 @@ export const getPricingCountry = (req) => {
 
 export const countryPricing = (country) => country ? { billing_address: { country } } : {};
 
+// Pix mandates permit one debit per month. Dodo accepts an allowlist, so keep
+// its other recurring methods here and let checkout filter by country/account.
+// https://docs.dodopayments.com/features/payment-methods/pix
+const weeklyMethods = [
+  'credit', 'debit', 'apple_pay', 'google_pay', 'stripe_link', 'cashapp',
+  'klarna', 'upi_intent', 'upi_collect', 'satispay', 'naver_pay', 'kakao_pay', 'gcash',
+];
+
+export const dodoCheckoutOptions = (plan, country) => ({
+  product_cart: [{ product_id: plan.id, quantity: 1 }],
+  ...countryPricing(country),
+  ...(plan.key === 'WEEKLY' ? { allowed_payment_method_types: weeklyMethods } : {}),
+});
+
 export const formatDodoQuote = (quote) => {
   const currency = quote.currency;
   if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) throw new Error('Invalid quote currency');
@@ -21,14 +35,12 @@ export const formatDodoQuote = (quote) => {
 };
 
 const quotes = new Map();
-export const getDodoQuote = async (client, productId, country) => {
-  const key = `${productId}:${country}`;
+export const getDodoQuote = async (client, plan, country) => {
+  const key = `${plan.key}:${plan.id}:${country}`;
   const cached = quotes.get(key);
   if (cached && cached.expires > Date.now()) return cached.promise;
-  const promise = client.checkoutSessions.preview({
-    product_cart: [{ product_id: productId, quantity: 1 }],
-    ...countryPricing(country),
-  }, { timeout: 10000, maxRetries: 0 }).then(formatDodoQuote);
+  const promise = client.checkoutSessions.preview(dodoCheckoutOptions(plan, country),
+    { timeout: 10000, maxRetries: 0 }).then(formatDodoQuote);
   quotes.set(key, { promise, expires: Date.now() + 60000 });
   try { return await promise; } catch (error) { quotes.delete(key); throw error; }
 };

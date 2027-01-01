@@ -12,7 +12,8 @@ process.env.DODO_PAYMENTS_RETURN_URL = 'https://rizzmaster.online/billing/return
 const {
   hasActiveDodoAccess,
   hasValidDodoAccessExpiry,
-  canReuseDodoCheckout,
+  cacheDodoCheckoutUrl,
+  reusableDodoCheckoutUrl,
   getDodoReturnUrl,
   isDodoConfigured,
   isDodoPortalConfigured,
@@ -62,16 +63,21 @@ test('checkout return URLs distinguish cancellation without changing entitlement
   assert.equal(getDodoReturnUrl('cancelled'), 'https://rizzmaster.online/billing/return?checkout=cancelled');
 });
 
-test('unfinished checkout can only be reused for the same plan', () => {
+test('weekly links created before Pix exclusion cannot be resumed, current links round trip unchanged', () => {
+  const url = 'https://checkout.dodopayments.com/session/weekly?x=1#original';
   const weeklyCheckout = {
-    checkout_url: 'https://checkout.dodopayments.com/session/weekly',
+    checkout_url: cacheDodoCheckoutUrl(url, 'WEEKLY'),
     plan: 'WEEKLY',
     status: 'redirected',
   };
-  assert.equal(canReuseDodoCheckout(weeklyCheckout, 'WEEKLY'), true);
-  assert.equal(canReuseDodoCheckout(weeklyCheckout, 'MONTHLY'), false);
-  assert.equal(canReuseDodoCheckout({ ...weeklyCheckout, checkout_url: null }, 'WEEKLY'), false);
-  assert.equal(canReuseDodoCheckout({ ...weeklyCheckout, status: 'completed' }, 'WEEKLY'), false);
+  assert.equal(reusableDodoCheckoutUrl(weeklyCheckout, 'WEEKLY'), url);
+  assert.equal(reusableDodoCheckoutUrl(weeklyCheckout, 'MONTHLY'), null);
+  assert.equal(reusableDodoCheckoutUrl({ ...weeklyCheckout, checkout_url: url }, 'WEEKLY'), null);
+  assert.equal(reusableDodoCheckoutUrl({ ...weeklyCheckout, checkout_url: null }, 'WEEKLY'), null);
+  assert.equal(reusableDodoCheckoutUrl({ ...weeklyCheckout, status: 'completed' }, 'WEEKLY'), null);
+  const monthly = { plan: 'MONTHLY', status: 'redirected', checkout_url: url };
+  assert.equal(cacheDodoCheckoutUrl(url, 'MONTHLY'), url);
+  assert.equal(reusableDodoCheckoutUrl(monthly, 'MONTHLY'), url);
 });
 
 test('billing redirects accept only credential-free HTTPS URLs', () => {

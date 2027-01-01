@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   const plans = await Promise.all(Object.entries(dodoConfig.products).map(async ([id, plan]) => {
     let quote = null;
     if (enabled && plan.id && country) {
-      try { quote = await getDodoQuote(getDodoClient(), plan.id, country); }
+      try { quote = await getDodoQuote(getDodoClient(), { key: id, ...plan }, country); }
       catch { console.warn('[Dodo Pricing] Preview unavailable.', { plan: id, country }); }
     }
     return { id, label: plan.label, interval: plan.interval, price: null, ...quote, available: enabled && Boolean(plan.id) };

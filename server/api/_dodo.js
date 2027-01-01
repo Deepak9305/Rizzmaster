@@ -89,11 +89,18 @@ export const getPlanForProductId = (productId) => {
     .find(([, product]) => product.id === productId)?.[0] || null;
 };
 
-export const canReuseDodoCheckout = (checkout, requestedPlan) => Boolean(
-  checkout?.checkout_url &&
-  ['created', 'redirected'].includes(checkout.status) &&
-  checkout.plan === requestedPlan
-);
+// Version only the stored weekly link. Older sessions can still offer Pix.
+// Strip this local cache tag before returning the exact URL issued by Dodo.
+const weeklyCacheTag = '#rm-weekly-v2';
+export const cacheDodoCheckoutUrl = (url, plan) => plan === 'WEEKLY' ? url + weeklyCacheTag : url;
+
+export const reusableDodoCheckoutUrl = (checkout, requestedPlan) => {
+  if (!checkout?.checkout_url || checkout.plan !== requestedPlan ||
+      !['created', 'redirected'].includes(checkout.status)) return null;
+  const url = checkout.checkout_url;
+  if (requestedPlan !== 'WEEKLY') return url;
+  return url.endsWith(weeklyCacheTag) ? url.slice(0, -weeklyCacheTag.length) : null;
+};
 
 export const authenticateBillingRequest = async (req) => {
   const token = getBearerToken(req);

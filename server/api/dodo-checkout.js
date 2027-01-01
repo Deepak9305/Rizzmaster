@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { applyCors } from './_cors.js';
-import { countryPricing, getPricingCountry } from './_dodo-pricing.js';
+import { dodoCheckoutOptions, getPricingCountry } from './_dodo-pricing.js';
 import { ensureUserProfile } from './_profiles.js';
 import { supabaseAdmin } from './_supabase.js';
 import {
   authenticateBillingRequest,
-  canReuseDodoCheckout,
+  cacheDodoCheckoutUrl,
+  reusableDodoCheckoutUrl,
   getManageableDodoSubscription,
   getDodoClient,
   getDodoPlan,
@@ -93,14 +94,19 @@ export default async function handler(req, res) {
       if (error) throw error;
     };
 
+    const resumeOrWait = (checkoutUrl) => {
+      if (checkoutUrl) return json(res, 200, { checkoutUrl, resumed: true });
+      return json(res, 409, {
+        error: 'A checkout is already being prepared. Please retry in a moment.',
+        code: 'DODO_CHECKOUT_PENDING',
+      });
+    };
+
     const openCheckout = await loadOpenCheckout();
-    if (canReuseDodoCheckout(openCheckout, plan.key)) {
-      return json(res, 200, { checkoutUrl: openCheckout.checkout_url, resumed: true });
-    }
     if (openCheckout) {
-      // A user can change from weekly to monthly (or back) before paying.
-      // Close only this unfinished session so the partial unique index allows
-      // the newly selected plan to be created.
+      const checkoutUrl = reusableDodoCheckoutUrl(openCheckout, plan.key);
+      if (checkoutUrl || openCheckout.status === 'created') return resumeOrWait(checkoutUrl);
+      // A different plan or an old weekly policy needs a fresh session.
       await expireOpenCheckout(openCheckout);
     }
 
@@ -117,14 +123,7 @@ export default async function handler(req, res) {
       .select('id,billing_reference')
       .single();
     if (insertError?.code === '23505') {
-      const racedCheckout = await loadOpenCheckout();
-      if (racedCheckout?.checkout_url && racedCheckout.plan === plan.key) {
-        return json(res, 200, { checkoutUrl: racedCheckout.checkout_url, resumed: true });
-      }
-      return json(res, 409, {
-        error: 'A checkout is already being prepared. Please retry in a moment.',
-        code: 'DODO_CHECKOUT_PENDING',
-      });
+      return resumeOrWait(reusableDodoCheckoutUrl(await loadOpenCheckout(), plan.key));
     }
     if (insertError || !checkoutRecord) throw insertError || new Error('Could not create billing reference.');
     checkoutRecordId = checkoutRecord.id;
@@ -136,8 +135,7 @@ export default async function handler(req, res) {
       throw new Error('Dodo return URL is invalid.');
     }
     const session = await client.checkoutSessions.create({
-      product_cart: [{ product_id: plan.id, quantity: 1 }],
-      ...countryPricing(getPricingCountry(req)),
+      ...dodoCheckoutOptions(plan, getPricingCountry(req)),
       customer: {
         email: auth.user.email,
         name: auth.user.user_metadata?.full_name || auth.user.user_metadata?.name || undefined,
@@ -164,7 +162,7 @@ export default async function handler(req, res) {
       .from('dodo_checkout_sessions')
       .update({
         dodo_session_id: session.session_id,
-        checkout_url: session.checkout_url,
+        checkout_url: cacheDodoCheckoutUrl(session.checkout_url, plan.key),
         status: 'redirected',
         updated_at: new Date().toISOString(),
       })
