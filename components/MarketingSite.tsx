@@ -196,12 +196,12 @@ const PlayStoreButton: React.FC<{
 
 const MarketingNav: React.FC<{ navigate: (path: string) => void; webTool?: boolean }> = ({ navigate, webTool }) => (
   <header className="relative z-20 border-b border-white/[0.07] bg-black/30 backdrop-blur-xl">
-    <div className="marketing-container flex h-20 items-center justify-between gap-6">
+    <div className={`marketing-container flex h-20 items-center justify-between ${webTool ? 'gap-2 lg:gap-6' : 'gap-6'}`}>
       <button onClick={() => webTool ? window.location.assign("/") : navigate(MARKETING_HOME_PATH)} className="flex items-center gap-3 text-left" aria-label="Rizz Master home">
         <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-pink-300/25 bg-gradient-to-br from-pink-500/25 to-purple-500/25 shadow-[0_0_30px_rgba(236,72,153,0.2)]">
           <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
         </span>
-        <span className="font-bold tracking-tight text-white">Rizz <span className="text-pink-300">Master</span></span>
+        <span className={`font-bold tracking-tight text-white ${webTool ? 'hidden min-[440px]:inline md:hidden lg:inline' : ''}`}>Rizz <span className="text-pink-300">Master</span></span>
       </button>
 
       <nav className="hidden items-center gap-7 text-sm text-white/55 md:flex" aria-label="Marketing navigation">
@@ -211,7 +211,15 @@ const MarketingNav: React.FC<{ navigate: (path: string) => void; webTool?: boole
         <a href="/rizzline-pickup-lines" onClick={(event) => { event.preventDefault(); navigate('/rizzline-pickup-lines'); }} className="transition-colors hover:text-white">Rizzline</a>
       </nav>
 
-      {webTool ? <a href="/" className="rounded-full bg-pink-500 px-4 py-2 text-sm font-bold text-white">Try Rizz Master free</a> : <PlayStoreButton compact supportText="Free Android app" />}
+      {webTool ? (
+        <a href="/" className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-500 px-3 py-2 text-white hover:brightness-110 sm:px-4">
+          <span className="leading-tight">
+            <span className="block text-sm font-bold">Get 3 replies free</span>
+            <span className="mt-0.5 block text-xs font-medium">Paste a text or upload a screenshot</span>
+          </span>
+          <span className="hidden text-xl sm:inline" aria-hidden="true">→</span>
+        </a>
+      ) : <PlayStoreButton compact supportText="Free Android app" />}
     </div>
     <nav className="marketing-container flex gap-6 pb-4 text-xs font-semibold text-white/70 md:hidden" aria-label="Web tools and guides">
       <a href="/" className="py-2 hover:text-white">Chat Reply</a>
