@@ -1196,8 +1196,8 @@ const ArticlePage: React.FC<{ post: BlogPost; navigate: (path: string) => void }
   const middleIndex = promotionLayout.firstIndex;
 
   return <>
-    <main className="marketing-container marketing-page-padding">
-      <a href="/blog" onClick={(event) => { event.preventDefault(); navigate('/blog'); }} className="mb-10 inline-flex items-center gap-2 text-sm font-bold text-white/45 transition-colors hover:text-white">← Back to the blog</a>
+    <main className="marketing-container marketing-page-padding blog-article">
+      <a href="/blog" onClick={(event) => { event.preventDefault(); navigate('/blog'); }} className="mb-6 inline-flex items-center gap-2 text-sm font-bold text-white/45 transition-colors hover:text-white">← Back to the blog</a>
       <article className="mx-auto max-w-3xl">
         <div className="flex flex-wrap items-center gap-3 text-xs font-bold uppercase tracking-[0.18em] text-white/35"><span className="text-pink-300/80">{post.category}</span><span>•</span><span>{post.readingTime}</span><span>•</span><time dateTime={post.date}>{new Date(`${post.date}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</time></div>
         <h1 className={`mt-6 ${post.webOnly ? 'text-3xl sm:text-4xl' : 'text-4xl'} font-black leading-[1.05] tracking-[-0.04em] text-white md:text-6xl`}>{post.title}</h1>

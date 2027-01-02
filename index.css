@@ -481,6 +481,10 @@ html.native-app.native-banner-enabled .native-banner-slot {
   padding-block: 5rem 7rem;
 }
 
+.marketing-page-padding.blog-article {
+  padding-block-start: 2rem;
+}
+
 .marketing-hero {
   background:
     radial-gradient(circle at 58% 45%, rgba(236, 72, 153, 0.12), transparent 22rem),
