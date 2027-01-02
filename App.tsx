@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react';
 import { NativeBridge } from './services/nativeBridge';
 import { canUseRizzSharing } from './services/rizzSharing';
-import { isEbookPromotionDue, readEbookGenerationCount, saveEbookGenerationCount, preloadEbookCover } from './services/ebookPromotion';
+import { isWebPremiumDue, readWebGenerationCount, saveWebGenerationCount } from './services/webPremiumPrompt';
 import { NotificationService } from './services/notificationService';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { InputMode, RizzResponse, BioResponse, SavedItem, UserProfile, RizzOrBioResponse, ResponseLength, CustomPersona } from './types';
@@ -55,7 +55,6 @@ const LoginPage = lazy(() => import('./components/LoginPage'));
 const OnboardingFlow = lazy(() => import('./components/OnboardingFlow'));
 const WebPremiumModal = lazy(() => import('./components/WebPremiumModal'));
 const WebAppMenu = lazy(() => import('./components/WebAppMenu'));
-const EbookPromotionModal = lazy(() => import('./components/EbookPromotionModal'));
 import ErrorBoundary from './components/ErrorBoundary';
 import NoInternetOverlay from './components/NoInternetOverlay';
 
@@ -493,7 +492,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const generationSessionVersionRef = useRef(0);
   const loadingRef = useRef(false);
   const savedItemsRef = useRef<SavedItem[]>([]);
-  const webGenerationCountRef = useRef(IS_WEB_PLATFORM ? readEbookGenerationCount() : 0);
+  const webGenerationCountRef = useRef(IS_WEB_PLATFORM ? readWebGenerationCount() : 0);
   const interstitialRef = useRef<ReturnType<typeof startAndroidInterstitial> | null>(null);
   const interstitialPreloadIdentity = useRef<string | null>(null);
   const interstitialActivityAt = useRef<number | null>(null);
@@ -539,8 +538,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const [webPromotionIndex, setWebPromotionIndex] = useState(() => IS_WEB_PLATFORM ? Math.floor(Math.random() * WEB_PROMOTIONS.length) : 0);
   const [isWebPromotionPaused, setIsWebPromotionPaused] = useState(false);
   const [showWebPremiumModal, setShowWebPremiumModal] = useState(false);
-  const [showEbookPromotion, setShowEbookPromotion] = useState(false);
-  useEffect(() => { setShowEbookPromotion(false); }, [profile?.id, currentView]);
+  const [pendingWebPremium, setPendingWebPremium] = useState<string | null>(null);
   const [webPremiumReason, setWebPremiumReason] = useState<'credits' | 'premium'>('premium');
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [isSessionBlocked, setIsSessionBlocked] = useState(false);
@@ -706,6 +704,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     setShowPersonaModal(false);
     setShowWebMenu(false);
     setShowWebPremiumModal(false);
+    setPendingWebPremium(null);
     if (textareaRef.current) textareaRef.current.value = '';
     window.history.replaceState({ view: 'HOME' }, '', '/');
 
@@ -1428,6 +1427,22 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     rewardedAdAttemptRef.current = null;
     setShowPremiumModal(true);
   }, []);
+
+  const canShowWebPrompt = !loading && !showSplash && !showOnboarding && !isSessionBlocked && !isOffline &&
+    !showPremiumModal && !showCreditsExhaustedModal && !showSavedModal && !showRizzShareCard &&
+    !showPersonaModal && !showWebMenu;
+
+  useEffect(() => {
+    if (!IS_WEB_PLATFORM || !pendingWebPremium) return;
+    if (profile?.id !== pendingWebPremium || profile.is_premium || currentView !== 'HOME' || showWebPremiumModal) {
+      setPendingWebPremium(null);
+      return;
+    }
+    if (canShowWebPrompt) {
+      setPendingWebPremium(null);
+      handleOpenPremium();
+    }
+  }, [pendingWebPremium, profile?.id, profile?.is_premium, currentView, showWebPremiumModal, canShowWebPrompt, handleOpenPremium]);
 
   const handleCreditsExhausted = useCallback((requiredCredits: 1 | 2 = 1) => {
     if (IS_WEB_PLATFORM) {
@@ -2258,11 +2273,6 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     loadingRef.current = true;
     setLoading(true);
 
-    if (IS_WEB_PLATFORM && !currentProfile.is_premium && isEbookPromotionDue(webGenerationCountRef.current + 1)) {
-      preloadEbookCover();
-      void import('./components/EbookPromotionModal').catch(() => { /* Lazy rendering can retry later. */ });
-    }
-
     try {
       const { data: { session: activeSession } } = await supabase.auth.getSession();
       if (!activeSession?.access_token) {
@@ -2495,6 +2505,9 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       textareaRef.current?.blur();
       beginAndroidGeneration();
     }
+    if (IS_WEB_PLATFORM && !currentProfile.is_premium && isWebPremiumDue(webGenerationCountRef.current + 1)) {
+      void import('./components/WebPremiumModal').catch(() => { /* Lazy rendering can retry later. */ });
+    }
     loadingRef.current = true;
     setLoading(true);
 
@@ -2553,8 +2566,8 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
 
         if (IS_WEB_PLATFORM && !currentProfile.is_premium) {
           const count = ++webGenerationCountRef.current;
-          saveEbookGenerationCount(count);
-          if (isEbookPromotionDue(count)) setShowEbookPromotion(true);
+          saveWebGenerationCount(count);
+          if (isWebPremiumDue(count)) setPendingWebPremium(currentProfile.id);
         } else {
           recordAndroidGeneration(currentProfile.id);
         }
@@ -2766,14 +2779,6 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
             isGuest={isGuest}
             userId={profile?.id || null}
           />
-        </Suspense>
-      )}
-      {IS_WEB_PLATFORM && showEbookPromotion && profile && !profile.is_premium && currentView === 'HOME' &&
-        !loading && !showSplash && !showOnboarding && !isSessionBlocked && !isOffline &&
-        !showWebPremiumModal && !showPremiumModal && !showCreditsExhaustedModal &&
-        !showSavedModal && !showRizzShareCard && !showPersonaModal && !showWebMenu && (
-        <Suspense fallback={null}>
-          <EbookPromotionModal href={GUMROAD_GUIDE_URL} onClose={() => setShowEbookPromotion(false)} />
         </Suspense>
       )}
       {IS_WEB_PLATFORM && onNavigateToPath && !profile && !showSplash && (

@@ -28,6 +28,15 @@ function harness() {
   ]);
   const context = {
     console: { error() {}, warn() {} },
+    IS_WEB_PLATFORM: true,
+    IS_ANDROID_PLATFORM: false,
+    DAILY_CREDITS: 3,
+    webQuota: null,
+    webGenerationCountRef: { current: 0 },
+    isWebPremiumDue: count => count >= 2 && (count - 2) % 5 === 0,
+    saveWebGenerationCount(count) { state.webGenerationCount = count; },
+    setPendingWebPremium(value) { state.PendingWebPremium = value; },
+    setCompletedAndroidGeneration(value) { state.CompletedAndroidGeneration = value; },
     isGuest: false,
     isGuestRef: { current: true },
     profileRef: { current: { id: 'guest_user', credits: 3, is_premium: false } },
@@ -50,6 +59,7 @@ function harness() {
   }
   context.handleExitGuestMode = callback('handleExitGuestMode', context);
   context.require = name => {
+    if (name === './components/WebPremiumModal') return {};
     assert.equal(name, './services/rizzService');
     return { generateRizz: context.generateRizz, generateBio: context.generateBio };
   };
@@ -100,6 +110,23 @@ test('exit clears private UI and history while preserving the daily credit limit
   assert.equal(storage.get('rizzmaster_guest_last_reset'), 'today');
 });
 
+test('a blocked reply does not advance the web Premium prompt', async () => {
+  const { context, state } = harness();
+  const generate = callback('handleGenerate', context);
+  context.generateRizz = async () => ({ tease: 'First reply' });
+  await generate('first chat');
+  context.generateRizz = async () => ({ potentialStatus: 'Blocked' });
+  await generate('blocked chat');
+  assert.equal(state.webGenerationCount, 1);
+  assert.equal(state.PendingWebPremium, undefined);
+  context.generateRizz = async () => ({ tease: 'Second reply' });
+  await generate('second chat');
+  assert.equal(state.webGenerationCount, 2);
+  assert.equal(state.PendingWebPremium, 'guest_user');
+  context.handleExitGuestMode();
+  assert.equal(state.PendingWebPremium, null);
+});
+
 for (const outcome of ['resolve', 'reject']) {
   test(`late generation ${outcome} cannot affect a new guest session`, async () => {
     const { context, state } = harness();
@@ -124,6 +151,8 @@ for (const outcome of ['resolve', 'reject']) {
     pending[1].resolve(fresh);
     await newRequest;
     assert.equal(state.Result, fresh);
+    assert.equal(state.webGenerationCount, 1);
+    assert.equal(state.PendingWebPremium, null);
     assert.equal(context.loadingRef.current, false);
   });
 }
