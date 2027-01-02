@@ -408,7 +408,7 @@ try {
   const { default: WebFeaturePage } = await rizzlineSsr.ssrLoadModule('/components/WebFeaturePage.tsx');
   for (const feature of WEB_FEATURES) {
     const url = `https://rizzmaster.online/${feature.slug}`;
-    const title = escapeHtml(feature.title + ' | Rizz Master');
+    const title = escapeHtml(feature.title.includes('Rizz Master') ? feature.title : feature.title + ' | Rizz Master');
     const description = escapeAttribute(feature.description);
     const image = new URL(feature.image?.src || '/logo.png', url).href;
     const schema = {
