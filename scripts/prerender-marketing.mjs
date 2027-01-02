@@ -403,13 +403,48 @@ const rizzlineSsr = await createServer({
   appType: 'custom',
 });
 try {
-  const { default: WebHomeGuide } = await rizzlineSsr.ssrLoadModule('/components/WebHomeGuide.tsx');
+  const { default: WebHomeGuide, webPremiumPrices } = await rizzlineSsr.ssrLoadModule('/components/WebHomeGuide.tsx');
   const homeBody = renderToStaticMarkup(createElement('main', { className: 'py-8' },
     createElement('h1', { className: 'text-center text-3xl font-bold text-white' }, 'Rizz Master'),
     createElement(WebHomeGuide),
   ));
+  const homeUrl = 'https://rizzmaster.online/';
+  const publisher = { '@id': `${homeUrl}#publisher` };
+  const homeSchema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', ...publisher, name: 'Vantalum Studio' },
+      {
+        '@type': 'WebSite', '@id': `${homeUrl}#website`, url: homeUrl,
+        name: 'Rizz Master', alternateName: 'Rizzmaster.online', publisher,
+      },
+      {
+        '@type': 'WebApplication', '@id': `${homeUrl}#app`, url: homeUrl,
+        name: 'Rizz Master', alternateName: 'Rizzmaster.online', publisher,
+        applicationCategory: 'LifestyleApplication',
+        browserRequirements: 'Requires a web browser with JavaScript enabled',
+        image: `${homeUrl}logo.png`,
+        description: 'AI dating assistant with three daily free credits. Try Chat Reply, Profile Bio and Rizz AI Coach as a guest.',
+        featureList: [
+          'Tease, Smooth and Chaotic replies from a text or chat screenshot',
+          'Optional reply vibe and short, medium or long responses',
+          'Save a favorite reply or share it as a card',
+          'Dating profile bio generator',
+          'Rizz AI Coach',
+        ],
+        offers: [
+          { '@type': 'Offer', name: 'Free web access', price: 0, priceCurrency: 'USD' },
+          ...Object.entries(webPremiumPrices).map(([period, price]) => ({
+            '@type': 'Offer', name: `Premium ${period} subscription`,
+            description: 'Standard price in USD. Regional discounts may apply.',
+            price, priceCurrency: 'USD',
+          })),
+        ],
+      },
+    ],
+  };
   const homeHtml = createPageShell(shell, homeBody)
-    .replace('</head>', '<link rel="canonical" href="https://rizzmaster.online/" />\n</head>');
+    .replace('</head>', `<link rel="canonical" href="${homeUrl}" />\n<script id="rizzmaster-home-schema" type="application/ld+json">${JSON.stringify(homeSchema)}</script>\n</head>`);
   await writeFile(shellPath, homeHtml, 'utf8');
 
   const { default: RizzlinePage } = await rizzlineSsr.ssrLoadModule('/components/rizzline/RizzlinePage.tsx');

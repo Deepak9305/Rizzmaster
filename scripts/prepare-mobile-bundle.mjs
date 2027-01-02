@@ -36,6 +36,7 @@ async function copyMobileBundle(source, destination) {
       const html = await readFile(from, 'utf8');
       await writeFile(to, html
         .replace(/<link rel="canonical"[^>]*>/, '')
+        .replace(/<script id="rizzmaster-home-schema"[^>]*>.*?<\/script>/, '')
         .replace(/<div id="root" data-prerendered="true">[\s\S]*?<\/div>\s*<\/body>/,
           '<div id="root"><div id="app-preloader" style="position: fixed; inset: 0; background-color: #050505; z-index: 99999;"></div></div>\n</body>'));
     } else if (entry.isFile()) {

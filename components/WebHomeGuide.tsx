@@ -7,6 +7,8 @@ interface WebHomeGuideProps {
   onReturnToTool?: () => void;
 }
 
+export const webPremiumPrices = { weekly: '4.99', monthly: '15.99' };
+
 const examples = [
   ['Tease', 'You missed me already? I was gone for ten minutes.'],
   ['Smooth', 'I was hoping you’d say that. I miss you too.'],
@@ -26,7 +28,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
         {!isPremium && (
           <div className="rounded-2xl border border-pink-300/20 bg-pink-500/10 p-5 md:max-w-sm">
             <h3 className="text-lg font-bold text-pink-100">3 free credits every day</h3>
-            <p className="mt-1">Try a reply, write a dating bio and ask your coach a question. Each text request costs 1 credit. A screenshot costs 2.</p>
+            <p className="mt-1">No sign-up needed. Use your 3 credits for three text requests or one screenshot and one text request.</p>
             {(onTryGuest || onReturnToTool) && (
               <button type="button" onClick={onTryGuest || onReturnToTool} className="mt-4 w-full rounded-xl bg-pink-600 px-4 py-3 text-center font-bold text-white hover:bg-pink-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
                 {onTryGuest ? 'Try Rizz Master free as a guest' : 'Back to the tool'}
@@ -38,6 +40,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
       <div className="mt-8 grid gap-7 md:grid-cols-2 md:gap-10">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
           <h3 className="text-base font-bold text-white">They texted “I miss you already.”</h3>
+          <p className="mt-2">Pick a vibe like Flirty, Funny or Nonchalant. Choose a short, medium or long reply.</p>
           <dl className="mt-4 space-y-3">
             {examples.map(([style, reply]) => (
               <div key={style} className="grid grid-cols-[4.5rem_1fr] gap-2">
@@ -46,6 +49,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
               </div>
             ))}
           </dl>
+          <p className="mt-4 border-t border-white/10 pt-3">Save your favorite or share it as a card. The card shows your chosen reply and leaves out the original chat and screenshot.</p>
         </div>
         <div className="space-y-4">
           <div>
@@ -71,7 +75,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
         </div>
         <div>
           <p className="font-bold text-amber-200">Standard prices in USD</p>
-          <p className="text-lg font-bold text-white">$4.99/week or $15.99/month</p>
+          <p className="text-lg font-bold text-white">${webPremiumPrices.weekly}/week or ${webPremiumPrices.monthly}/month</p>
           <p className="mt-1">Purchasing Power Parity pricing offers up to 50% off in eligible countries.</p>
           <p className="mt-2 text-xs leading-5 text-white/65">Plans renew automatically. Cancel anytime in the billing portal.</p>
           {onPremium && !isPremium && (
