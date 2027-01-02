@@ -214,7 +214,7 @@ const MarketingNav: React.FC<{ navigate: (path: string) => void; webTool?: boole
       {webTool ? (
         <a href="/" className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-500 px-3 py-2 text-white hover:brightness-110 sm:px-4">
           <span className="leading-tight">
-            <span className="block text-sm font-bold">Get 3 replies free</span>
+            <span className="block text-sm font-bold">Get a free reply</span>
             <span className="mt-0.5 block text-xs font-medium">Paste a text or upload a screenshot</span>
           </span>
           <span className="hidden text-xl sm:inline" aria-hidden="true">→</span>
