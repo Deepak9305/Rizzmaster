@@ -199,7 +199,7 @@ const MarketingNav: React.FC<{ navigate: (path: string) => void; webTool?: boole
     <div className={`marketing-container flex h-20 items-center justify-between ${webTool ? 'gap-2 lg:gap-6' : 'gap-6'}`}>
       <button onClick={() => webTool ? window.location.assign("/") : navigate(MARKETING_HOME_PATH)} className="flex items-center gap-3 text-left" aria-label="Rizz Master home">
         <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl border border-pink-300/25 bg-gradient-to-br from-pink-500/25 to-purple-500/25 shadow-[0_0_30px_rgba(236,72,153,0.2)]">
-          <img src="/logo.png" alt="" className="h-8 w-8 object-contain" />
+          <img src="/rizz-master-logo.webp" alt="" width="32" height="32" className="h-8 w-8 object-contain" />
         </span>
         <span className={`font-bold tracking-tight text-white ${webTool ? 'hidden min-[440px]:inline md:hidden lg:inline' : ''}`}>Rizz <span className="text-pink-300">Master</span></span>
       </button>

@@ -282,6 +282,11 @@ const renderLegalPage = (page) => {
   return `<main class="marketing-container marketing-page-padding"><a href="/landing" class="mb-10 inline-flex items-center gap-2 text-sm font-bold text-white/45">&lt;- Back home</a><div class="max-w-3xl"><p class="text-xs font-bold uppercase tracking-[0.28em] text-pink-300/80">${escapeHtml(page.eyebrow)}</p><h1 class="mt-5 text-5xl font-black tracking-[-0.04em] text-white md:text-7xl">${escapeHtml(page.title)}</h1><p class="mt-6 text-lg leading-8 text-white/55">${escapeHtml(page.intro)}</p><p class="mt-4 text-xs font-semibold uppercase tracking-[0.16em] text-white/30">Last updated ${escapeHtml(page.updatedAt)}</p></div><div class="mt-12 max-w-3xl space-y-5">${sections}</div><a href="${escapeAttribute(page.actionHref)}" class="mt-8 inline-flex rounded-2xl border border-white/15 bg-white/[0.05] px-5 py-3.5 text-sm font-bold text-white">${escapeHtml(page.actionLabel)}</a></main><footer class="marketing-container border-t border-white/10 py-10 text-sm text-white/45"><a href="/landing">Rizz Master</a> <a href="/blog" class="ml-4">Blog</a> <a href="/privacy" class="ml-4">Privacy</a> <a href="/terms" class="ml-4">Terms</a> <a href="/support" class="ml-4">Support</a></footer>`;
 };
 
+const preloadBlogLogo = (html) => html.replace(
+  '</head>',
+  '<link rel="preload" href="/rizz-master-logo.webp" as="image" type="image/webp" fetchpriority="high" />\n</head>'
+);
+
 const setArticleMetadata = (html, post) => {
   html = html.replace('A better follow-up is clear, calm, and gives the other person room to choose.', escapeHtml(post.imageCaption || 'A better follow-up is clear, calm, and gives the other person room to choose.'));
   const title = `${post.seoTitle || post.title} | Rizz Master`;
@@ -322,10 +327,10 @@ const setArticleMetadata = (html, post) => {
     mainEntityOfPage: canonical
   })}</script>\n</head>`);
 
-  return withEditorialAds(result);
+  return withEditorialAds(preloadBlogLogo(result));
 };
 
-const setIndexMetadata = (html) => html
+const setIndexMetadata = (html) => preloadBlogLogo(html)
   .replace(/<title>[\s\S]*?<\/title>/i, '<title>Rizz Master Blog | Better texts, better dates</title>')
   .replace(/<meta\s+name="robots"[^>]*>/i, '<meta name="robots" content="index,follow" />')
   .replace(/<meta\s+name="description"[^>]*>/i, '<meta name="description" content="Practical texting, dating app, opener, and profile advice for better conversations." />')

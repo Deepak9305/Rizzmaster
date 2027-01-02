@@ -10,7 +10,6 @@ export default function ArticleCta({ compact = false, webOnly = false }: Article
       alt="Rizz Master"
       width="256"
       height="256"
-      loading="lazy"
       decoding="async"
       className="aspect-square w-full rounded-2xl ring-1 ring-pink-200/30 shadow-[0_6px_32px_rgba(236,72,153,0.3)]"
     />
