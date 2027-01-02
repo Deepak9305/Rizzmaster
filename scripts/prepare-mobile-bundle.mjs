@@ -18,6 +18,7 @@ const excludedFiles = new Set([
   'robots.txt',
   'sitemap.xml',
   'logo.png',
+  'rizz-master-logo.webp',
   'rizzline-logo.png',
   'rizzline-banner-logo.png',
   'rizzline-banner-logo.webp',
