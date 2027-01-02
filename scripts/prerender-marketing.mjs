@@ -403,6 +403,40 @@ const rizzlineSsr = await createServer({
   appType: 'custom',
 });
 try {
+  const { WEB_FEATURES } = await loadTypeScriptModule(join(projectRoot, 'services/webFeatures.ts'));
+  const { default: WebFeaturePage } = await rizzlineSsr.ssrLoadModule('/components/WebFeaturePage.tsx');
+  for (const feature of WEB_FEATURES) {
+    const url = `https://rizzmaster.online/${feature.slug}`;
+    const title = escapeHtml(feature.title + ' | Rizz Master');
+    const description = escapeAttribute(feature.description);
+    const image = new URL(feature.image?.src || '/logo.png', url).href;
+    const schema = {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      url,
+      name: feature.title,
+      description: feature.description,
+      dateModified: feature.updatedAt,
+      isPartOf: { '@id': 'https://rizzmaster.online/#website' },
+      about: { '@id': 'https://rizzmaster.online/#app' },
+    };
+    const body = renderToStaticMarkup(createElement(WebFeaturePage, { feature }));
+    const html = createPageShell(shell, body)
+      .replace(/<script type="module"[^>]*><\/script>/g, '')
+      .replace(/<link rel="modulepreload"[^>]*>/g, '')
+      .replace(/<meta name="viewport"[^>]*>/, '<meta name="viewport" content="width=device-width, initial-scale=1" />')
+      .replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
+      .replace(/<meta name="description"[^>]*>/, `<meta name="description" content="${description}" />`)
+      .replace(/<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`)
+      .replace(/<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${description}" />`)
+      .replace(/<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${url}" />`)
+      .replace('</head>', `<link rel="canonical" href="${url}" />
+<meta property="og:image" content="${escapeAttribute(image)}" />
+<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>
+</head>`);
+    await writePage(feature.slug, html);
+  }
+
   const { default: WebHomeGuide, webPremiumPrices } = await rizzlineSsr.ssrLoadModule('/components/WebHomeGuide.tsx');
   const homeBody = renderToStaticMarkup(createElement('main', { className: 'py-8' },
     createElement('h1', { className: 'text-center text-3xl font-bold text-white' }, 'Rizz Master'),

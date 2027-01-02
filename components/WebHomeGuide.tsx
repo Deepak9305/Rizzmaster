@@ -55,6 +55,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
           <div>
             <h3 className="text-base font-bold text-white">Upload a chat screenshot</h3>
             <p>“You owe me one” hits differently after a bet. Show Chat Reply the conversation so it can pick up the joke.</p>
+            <a href="/screenshot-chat-analyzer" className="mt-1 inline-block text-pink-200 underline underline-offset-4">See how the chat screenshot analyzer works</a>
           </div>
           <div>
             <h3 className="text-base font-bold text-white">Write a dating profile bio</h3>

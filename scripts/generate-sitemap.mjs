@@ -31,9 +31,11 @@ const page = (path, lastmod, changefreq, priority) => [
 ].join('\n');
 
 const { BLOG_POSTS } = await loadTypeScriptModule(contentPath);
+const { WEB_FEATURES } = await loadTypeScriptModule(join(projectRoot, 'services/webFeatures.ts'));
 const latestPostDate = BLOG_POSTS.reduce((latest, post) => post.date > latest ? post.date : latest, '1970-01-01');
 const entries = [
-  page('/', latestPostDate, 'weekly', '1.0'),
+  page('/', [latestPostDate, ...WEB_FEATURES.map(feature => feature.updatedAt)].sort().at(-1), 'weekly', '1.0'),
+  ...WEB_FEATURES.map(feature => page('/' + feature.slug, feature.updatedAt, 'monthly', '0.9')),
   page('/rizzline-pickup-lines', '2026-10-23', 'monthly', '0.9'),
   page('/landing', latestPostDate, 'weekly', '1.0'),
   page('/blog', latestPostDate, 'weekly', '0.9'),

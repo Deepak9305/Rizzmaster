@@ -42,6 +42,14 @@
   ],
   "rewrites": [
     {
+      "source": "/screenshot-chat-analyzer",
+      "destination": "/screenshot-chat-analyzer/index.html"
+    },
+    {
+      "source": "/screenshot-chat-analyzer/",
+      "destination": "/screenshot-chat-analyzer/index.html"
+    },
+    {
       "source": "/rizzline-pickup-lines",
       "destination": "/rizzline-pickup-lines/index.html"
     },
