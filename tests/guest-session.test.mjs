@@ -32,9 +32,10 @@ function harness() {
     IS_ANDROID_PLATFORM: false,
     DAILY_CREDITS: 3,
     webQuota: null,
-    webGenerationCountRef: { current: 0 },
+    stateRef: { current: { currentView: 'HOME' } },
     isWebPremiumDue: count => count >= 2 && (count - 2) % 5 === 0,
-    saveWebGenerationCount(count) { state.webGenerationCount = count; },
+    readWebGenerationCount() { return state.webGenerationCount ?? 0; },
+    recordWebGeneration() { return state.webGenerationCount = (state.webGenerationCount ?? 0) + 1; },
     setPendingWebPremium(value) { state.PendingWebPremium = value; },
     setCompletedAndroidGeneration(value) { state.CompletedAndroidGeneration = value; },
     isGuest: false,
@@ -122,9 +123,26 @@ test('a blocked reply does not advance the web Premium prompt', async () => {
   context.generateRizz = async () => ({ tease: 'Second reply' });
   await generate('second chat');
   assert.equal(state.webGenerationCount, 2);
-  assert.equal(state.PendingWebPremium, 'guest_user');
+  assert.equal(state.PendingWebPremium.identity, 'guest_user');
+  assert.equal(state.PendingWebPremium.view, 'HOME');
   context.handleExitGuestMode();
   assert.equal(state.PendingWebPremium, null);
+});
+
+test('a Coach response after a chat reply triggers Premium for the active free guest', async () => {
+  const { context, state } = harness();
+  context.generateRizz = async () => ({ tease: 'First reply' });
+  await callback('handleGenerate', context)('first chat');
+  context.stateRef.current.currentView = 'COACH';
+  const complete = callback('recordCoachGeneration', context);
+  complete('other_account');
+  assert.equal(state.webGenerationCount, 1);
+  complete('guest_user');
+  assert.equal(state.PendingWebPremium.identity, 'guest_user');
+  assert.equal(state.PendingWebPremium.view, 'COACH');
+  context.profileRef.current.is_premium = true;
+  complete('guest_user');
+  assert.equal(state.webGenerationCount, 2);
 });
 
 for (const outcome of ['resolve', 'reject']) {

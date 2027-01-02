@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react';
 import { NativeBridge } from './services/nativeBridge';
 import { canUseRizzSharing } from './services/rizzSharing';
-import { isWebPremiumDue, readWebGenerationCount, saveWebGenerationCount } from './services/webPremiumPrompt';
+import { isWebPremiumDue, readWebGenerationCount, recordWebGeneration } from './services/webPremiumPrompt';
 import { NotificationService } from './services/notificationService';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { InputMode, RizzResponse, BioResponse, SavedItem, UserProfile, RizzOrBioResponse, ResponseLength, CustomPersona } from './types';
@@ -492,7 +492,6 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const generationSessionVersionRef = useRef(0);
   const loadingRef = useRef(false);
   const savedItemsRef = useRef<SavedItem[]>([]);
-  const webGenerationCountRef = useRef(IS_WEB_PLATFORM ? readWebGenerationCount() : 0);
   const interstitialRef = useRef<ReturnType<typeof startAndroidInterstitial> | null>(null);
   const interstitialPreloadIdentity = useRef<string | null>(null);
   const interstitialActivityAt = useRef<number | null>(null);
@@ -538,7 +537,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
   const [webPromotionIndex, setWebPromotionIndex] = useState(() => IS_WEB_PLATFORM ? Math.floor(Math.random() * WEB_PROMOTIONS.length) : 0);
   const [isWebPromotionPaused, setIsWebPromotionPaused] = useState(false);
   const [showWebPremiumModal, setShowWebPremiumModal] = useState(false);
-  const [pendingWebPremium, setPendingWebPremium] = useState<string | null>(null);
+  const [pendingWebPremium, setPendingWebPremium] = useState<{ identity: string; view: 'HOME' | 'COACH' } | null>(null);
   const [webPremiumReason, setWebPremiumReason] = useState<'credits' | 'premium'>('premium');
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [isSessionBlocked, setIsSessionBlocked] = useState(false);
@@ -583,8 +582,14 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
     setCompletedAndroidGeneration({ identity, view, opportunity: recordAndroidSuccessfulGeneration(identity) });
   }, []);
 
-  const recordAndroidCoachGeneration = useCallback((identity: string) => {
-    recordAndroidGeneration(identity, 'COACH');
+  const recordCoachGeneration = useCallback((identity: string) => {
+    if (!IS_WEB_PLATFORM) {
+      recordAndroidGeneration(identity, 'COACH');
+      return;
+    }
+    const user = profileRef.current;
+    if (user?.id !== identity || user.is_premium || stateRef.current.currentView !== 'COACH') return;
+    if (isWebPremiumDue(recordWebGeneration(identity))) setPendingWebPremium({ identity, view: 'COACH' });
   }, [recordAndroidGeneration]);
 
   // Guest Mode State
@@ -1434,7 +1439,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
 
   useEffect(() => {
     if (!IS_WEB_PLATFORM || !pendingWebPremium) return;
-    if (profile?.id !== pendingWebPremium || profile.is_premium || currentView !== 'HOME' || showWebPremiumModal) {
+    if (profile?.id !== pendingWebPremium.identity || profile.is_premium || currentView !== pendingWebPremium.view || showWebPremiumModal) {
       setPendingWebPremium(null);
       return;
     }
@@ -2505,7 +2510,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
       textareaRef.current?.blur();
       beginAndroidGeneration();
     }
-    if (IS_WEB_PLATFORM && !currentProfile.is_premium && isWebPremiumDue(webGenerationCountRef.current + 1)) {
+    if (IS_WEB_PLATFORM && !currentProfile.is_premium && isWebPremiumDue(readWebGenerationCount(currentProfile.id) + 1)) {
       void import('./components/WebPremiumModal').catch(() => { /* Lazy rendering can retry later. */ });
     }
     loadingRef.current = true;
@@ -2565,9 +2570,9 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
         setResult(res);
 
         if (IS_WEB_PLATFORM && !currentProfile.is_premium) {
-          const count = ++webGenerationCountRef.current;
-          saveWebGenerationCount(count);
-          if (isWebPremiumDue(count)) setPendingWebPremium(currentProfile.id);
+          if (isWebPremiumDue(recordWebGeneration(currentProfile.id))) {
+            setPendingWebPremium({ identity: currentProfile.id, view: 'HOME' });
+          }
         } else {
           recordAndroidGeneration(currentProfile.id);
         }
@@ -2926,7 +2931,7 @@ const AppContentInner: React.FC<AppProps> = ({ onNavigateToPath }) => {
                 onGoPremium={handleCoachGoPremium}
                 onCreditsExhausted={handleCreditsExhausted}
                 onGenerationStarted={beginAndroidGeneration}
-                onGenerationCompleted={recordAndroidCoachGeneration}
+                onGenerationCompleted={recordCoachGeneration}
                 onOpenWebMenu={IS_WEB_PLATFORM && onNavigateToPath ? handleCoachOpenWebMenu : undefined}
                 onLoginRequired={handleCoachLoginRequired}
                 shadowNotes={profile?.shadow_notes || ''}

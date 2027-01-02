@@ -606,7 +606,7 @@ export const generateCoachAdvice = async (
   shadowNotes?: string,
   vibe?: string,
   customInstruction?: string
-): Promise<{ reply: string; updatedNotes?: string }> => {
+): Promise<{ reply: string; updatedNotes?: string; failed?: boolean }> => {
   const lastMessage = messages[messages.length - 1]?.content || '';
 
   const isUnsafe = isBlockedRequest(lastMessage);
@@ -763,10 +763,10 @@ Carry over all existing intel and update it when new facts emerge.`;
       attempts++;
       if (attempts >= 3) {
         console.error("Coach Service Error:", error);
-        return { reply: "Something went wrong on my end. Try again. 🔧" };
+        return { reply: "Something went wrong on my end. Try again. 🔧", failed: true };
       }
       await new Promise(resolve => setTimeout(resolve, 1000 * Math.pow(2, attempts - 1)));
     }
   }
-  return { reply: "Something went wrong on my end. Try again. 🔧" };
+  return { reply: "Something went wrong on my end. Try again. 🔧", failed: true };
 };

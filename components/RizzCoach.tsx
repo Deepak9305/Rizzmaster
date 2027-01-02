@@ -438,7 +438,7 @@ const RizzCoach: React.FC<RizzCoachProps> = ({ isOpen, onClose, userId, credits,
             // Image costs 2 credits, text costs 1
             const responseCost: 1 | 2 = hadImage ? 2 : 1;
             if (!isPremium) onUpdateCredits((prev) => prev - responseCost);
-            onGenerationCompleted?.(userId);
+            if (!response.failed || Capacitor.isNativePlatform()) onGenerationCompleted?.(userId);
         } catch (err: any) {
             console.error('Coach error:', err);
             if (err.message === 'LOGIN_REQUIRED') {
