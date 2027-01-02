@@ -9,7 +9,7 @@ const mobileBuild = join(projectRoot, 'dist-mobile');
 // Capacitor still needs a local web directory for the native fallback, but
 // the Android app normally loads server.url. Keep the app shell and its
 // chunks while leaving website-only pages and media in the Vercel build.
-const excludedDirectories = new Set(['blog', 'landing', 'privacy', 'rizzline', 'rizzline-pickup-lines', 'screenshot-chat-analyzer', 'support', 'terms']);
+const excludedDirectories = new Set(['blog', 'landing', 'privacy', 'rizzline', 'rizzline-pickup-lines', 'ai-text-reply-generator', 'screenshot-chat-analyzer', 'support', 'terms']);
 const excludedFiles = new Set([
   'mini-golf-chat.webp',
   'make-her-think-about-you-cover.png',

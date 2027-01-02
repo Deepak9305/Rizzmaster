@@ -50,4 +50,33 @@ export const WEB_FEATURES: WebFeature[] = [
     ],
     guide: ['See a dating app reply example', '/blog/why-use-rizz-master-for-dating-app-replies'],
   },
+  {
+    slug: 'ai-text-reply-generator',
+    updatedAt: '2027-01-02',
+    title: 'AI Text Reply Generator for Dating',
+    description: 'Paste a message into Rizz Master and get three texts back. Try a playful tease, a smooth reply or a chaotic joke with one free credit.',
+    intro: 'You’ve typed “haha” three times and deleted it twice. Paste their message into Chat Reply on Rizzmaster.online and see three ways to keep the conversation going.',
+    button: 'Try Chat Reply free',
+    cost: '1 credit per text request',
+    example: 'They texted “You’re trouble.” What happened just before?',
+    context: 'You promised to split dessert, then ate the last bite. Try pasting that detail with their text. Here’s how the same little confession could sound in three different moods.',
+    results: [
+      ['Tease', 'You had a whole fork and still let me get away with it.'],
+      ['Smooth', 'I owe you dessert. Friday? This time you get the last bite.'],
+      ['Chaotic', 'My lawyer says the cake was unattended.'],
+    ],
+    takeaway: 'Now imagine they said “You’re trouble” after you talked them into karaoke. Try “You were the one who picked the duet.” A single detail gives them something to answer. If you want a second date, the Smooth version makes it easy to say yes.',
+    steps: [
+      ['Paste the exchange', 'Open Chat Reply. Include what you said before their last message. If you’re pasting several lines, label them “Me” and “Them.”'],
+      ['Pick the mood', 'Try Funny for the dessert joke or Flirty for the invitation. Choose Short for a quick comeback, Medium or Long when you need room to explain.'],
+      ['Choose your line', 'Tap Get Rizz. Read all three options and choose the one that sounds like you. Use Share Rizz to send it through your messaging app.'],
+    ],
+    questions: [
+      ['How many replies do I get for one credit?', 'One text request gives you Tease, Smooth and Chaotic together, plus a short read on the conversation. You can try three text requests per day for free as a guest.'],
+      ['Which vibes can I use for free?', 'Try Flirty, Funny, Wholesome or Nonchalant. Premium adds Savage, Intellectual and Romantic. You can also leave the vibe blank.'],
+      ['Can I use a screenshot instead?', 'Yes. Choose Gallery in Chat Reply and upload a cropped screenshot. That costs 2 credits and gives you the same three reply styles.'],
+      ['Does Rizz Master send the message for me?', 'You choose what to send. Copy the text, save a favorite or share a card with just the reply you picked.'],
+    ],
+    guide: ['See how to reply to a dating app match', '/blog/why-use-rizz-master-for-dating-app-replies'],
+  },
 ];

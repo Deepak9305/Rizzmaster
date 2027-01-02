@@ -59,6 +59,14 @@
       "destination": "/screenshot-chat-analyzer/index.html"
     },
     {
+      "source": "/ai-text-reply-generator",
+      "destination": "/ai-text-reply-generator/index.html"
+    },
+    {
+      "source": "/ai-text-reply-generator/",
+      "destination": "/ai-text-reply-generator/index.html"
+    },
+    {
       "source": "/rizzline-pickup-lines",
       "destination": "/rizzline-pickup-lines/index.html"
     },

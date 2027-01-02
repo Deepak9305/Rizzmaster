@@ -482,7 +482,7 @@ html.native-app.native-banner-enabled .native-banner-slot {
 }
 
 .marketing-page-padding.blog-article {
-  padding-block-start: 2rem;
+  padding-block-start: 0.75rem;
 }
 
 .marketing-hero {

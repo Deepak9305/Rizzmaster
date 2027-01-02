@@ -49,6 +49,7 @@ export default function WebHomeGuide({ onPremium, isPremium, onTryGuest, onRetur
               </div>
             ))}
           </dl>
+          <a href="/ai-text-reply-generator" className="mt-2 inline-block text-pink-200 underline underline-offset-4">See how context changes a text reply</a>
           <p className="mt-4 border-t border-white/10 pt-3">Save your favorite or share it as a card. The card shows your chosen reply and leaves out the original chat and screenshot.</p>
         </div>
         <div className="space-y-4">
